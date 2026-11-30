@@ -20,5 +20,8 @@ void queue_clear(Queue *q);
 int queue_enqueue(Queue *q, long long value);
 int queue_dequeue(Queue *q, long long *out);
 int queue_copy(const Queue *src, Queue *dst);
+int queue_insert_at(Queue *q, size_t index, long long value);
+int queue_remove_at(Queue *q, size_t index, long long *out);
+int queue_edit_at(Queue *q, size_t index, long long new_value);
 
 #endif

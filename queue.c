@@ -96,7 +96,7 @@ static Node *get_node_at(const Queue *q, size_t index) {
     if (q == NULL || index >= q->size) return NULL;
 
     Node *node = NULL;
-    if (index < q->size/2) {
+    if (index < q->size / 2) {
         node = q->head;
         for (size_t i = 0; i < index; i++)
             node = node->next;
@@ -106,4 +106,65 @@ static Node *get_node_at(const Queue *q, size_t index) {
             node = node->prev;
     }
     return node;
+}
+
+// вставка элемента в очередь по index
+int queue_insert_at(Queue *q, size_t index, long long value) {
+    if (q == NULL || index > q->size) return -1;
+
+    if (index == q->size) return queue_enqueue(q, value);
+
+    Node *node = malloc(sizeof(Node));
+    if (node == NULL) return -1;
+    node->value = value;
+
+    if (index == 0) {
+        node->prev = NULL;
+        node->next = q->head;
+        q->head->prev = node;
+        q->head = node;
+        q->size++;
+        return 0;
+    }
+
+    Node *target = get_node_at(q, index);
+    if (target == NULL) {
+        free(node);
+        return -1;
+    }
+    Node *prev_node = target->prev;
+    node->prev = prev_node;
+    node->next = target;
+    prev_node->next = node;
+    target->prev = node;
+    q->size++;
+    return 0;
+}
+
+// удаление элемента из очереди по index
+int queue_remove_at(Queue *q, size_t index, long long *out) {
+    if (q == NULL || queue_is_empty(q) || index >= q->size) return -1;
+
+    if (index == 0) return queue_dequeue(q, out);
+
+    Node *target = get_node_at(q, index);
+    if (target == NULL) return -1;
+    if (out != NULL) *out = target->value;
+    target->prev->next = target->next;
+    if (target->next != NULL) target->next->prev = target->prev;
+    else q->tail = target->prev;
+    free(target);
+    q->size--;
+    return 0;
+}
+
+// изменение value элемента в очереди по index
+int queue_edit_at(Queue *q, size_t index, long long new_value) {
+    if (q == NULL || queue_is_empty(q) || index >= q->size) return -1;
+
+    Node *target = get_node_at(q, index);
+    if (target == NULL) return -1;
+    target->value = new_value;
+
+    return 0;
 }
