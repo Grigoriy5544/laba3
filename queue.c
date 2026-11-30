@@ -31,3 +31,25 @@ void queue_clear(Queue *q) {
     q->tail = NULL;
     q->size = 0;
 }
+
+// добавление элемента в конец очереди
+int queue_enqueue(Queue *q, long long value) {
+    if (q == NULL) return -1;
+
+    Node *node = malloc(sizeof(struct Node));
+    if (node == NULL) return -1;
+
+    node->value = value;
+    node->prev = q->tail;
+    node->next = NULL;
+
+    if (q->tail != NULL) {
+        q->tail->next = node;
+    } else {
+        q->head = node;
+    }
+
+    q->tail = node;
+    q->size++;
+    return 0;
+}
