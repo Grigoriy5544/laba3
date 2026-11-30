@@ -1,4 +1,5 @@
 #include "sort.h"
+#include <time.h>
 
 int selection_sort_queue(Queue *q) {
     if (q == NULL) return -1;
@@ -92,4 +93,10 @@ int quicksort_hoare_queue(Queue *q) {
 
     quicksort_hoare_range(q, q->head, q->tail, 0, (long long) q->size - 1);
     return 0;
+}
+
+double get_monotonic_time_sec(void) {
+    struct timespec ts;
+    clock_gettime(CLOCK_MONOTONIC, &ts);
+    return (double) ts.tv_sec + (double) ts.tv_nsec * 1e-9;
 }

@@ -4,5 +4,6 @@
 
 int selection_sort_queue(Queue *q);
 int quicksort_hoare_queue(Queue *q);
+double get_monotonic_time_sec(void);
 
 #endif
