@@ -53,3 +53,20 @@ int queue_enqueue(Queue *q, long long value) {
     q->size++;
     return 0;
 }
+
+// удаление элемента из начала очереди
+int queue_dequeue(Queue *q, long long *out) {
+    if (q == NULL || queue_is_empty(q)) return -1;
+
+    Node *p = q->head;
+
+    if (out != NULL) *out = p->value;
+
+    q->head = p->next;
+    if (q->head != NULL) q->head->prev = NULL;
+    else q->tail = NULL;
+
+    free(p);
+    q->size--;
+    return 0;
+}

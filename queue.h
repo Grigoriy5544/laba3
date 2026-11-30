@@ -18,5 +18,6 @@ void queue_init(Queue *q);
 int queue_is_empty(const Queue *q);
 void queue_clear(Queue *q);
 int queue_enqueue(Queue *q, long long value);
+int queue_dequeue(Queue *q, long long *out);
 
 #endif
