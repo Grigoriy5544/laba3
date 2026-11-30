@@ -23,5 +23,6 @@ int queue_copy(const Queue *src, Queue *dst);
 int queue_insert_at(Queue *q, size_t index, long long value);
 int queue_remove_at(Queue *q, size_t index, long long *out);
 int queue_edit_at(Queue *q, size_t index, long long new_value);
+void queue_swap_nodes(Queue *q, Node *a, Node *b);
 
 #endif

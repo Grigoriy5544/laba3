@@ -168,3 +168,32 @@ int queue_edit_at(Queue *q, size_t index, long long new_value) {
 
     return 0;
 }
+
+// меняет два узла местами
+void queue_swap_nodes(Queue *q, Node *a, Node *b) {
+    if (q == NULL || a == NULL || b == NULL || a == b) return;
+
+    Node *tmp_prev = a->prev;
+    Node *tmp_next = a->next;
+    a->prev = b->prev;
+    a->next = b->next;
+    b->prev = tmp_prev;
+    b->next = tmp_next;
+
+    if (a->prev == a) {
+        a->prev = b;
+        b->next = a;
+    } else if (b->prev == b) {
+        b->prev = a;
+        a->next = b;
+    }
+
+    if (a->prev != NULL) a->prev->next = a;
+    else q->head = a;
+    if (a->next != NULL) a->next->prev = a;
+    else q->tail = a;
+    if (b->prev != NULL) b->prev->next = b;
+    else q->head = b;
+    if (b->next != NULL) b->next->prev = b;
+    else q->tail = b;
+}
