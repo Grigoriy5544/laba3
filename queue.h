@@ -2,7 +2,7 @@
 #define SEM1LABA3_QUEUE_H
 #include <stddef.h>
 
-typedef struct {
+typedef struct Node {
     long long value;
     struct Node *prev;
     struct Node *next;
@@ -16,5 +16,6 @@ typedef struct {
 
 void queue_init(Queue *q);
 int queue_is_empty(const Queue *q);
+void queue_clear(Queue *q);
 
 #endif
