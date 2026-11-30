@@ -1,0 +1,8 @@
+#ifndef SEM1LABA3_FILE_IO_H
+#define SEM1LABA3_FILE_IO_H
+#include "queue.h"
+
+int file_write_queue(const char *path, const Queue *q);
+int file_read_queue(const char *path, Queue *q);
+
+#endif
