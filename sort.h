@@ -3,5 +3,6 @@
 #include "queue.h"
 
 int selection_sort_queue(Queue *q);
+int quicksort_hoare_queue(Queue *q);
 
 #endif
