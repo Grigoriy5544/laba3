@@ -4,5 +4,6 @@
 
 int file_write_queue(const char *path, const Queue *q);
 int file_read_queue(const char *path, Queue *q);
+int file_handle_cli_view(const char *path);
 
 #endif

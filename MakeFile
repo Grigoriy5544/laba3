@@ -1,2 +1,2 @@
 all:
-	gcc main.c queue.c sort.c -o laba3
+	gcc main.c queue.c sort.c file_io.c benchmark.c -o laba3
