@@ -1,2 +1,28 @@
-all:
-	gcc main.c queue.c sort.c file_io.c benchmark.c -o laba3
+CC = gcc
+CFLAGS = -std=c11 -D_POSIX_C_SOURCE=200809L
+OBJS = main.o queue.o sort.o file_io.o benchmark.o
+
+.PHONY: all clean
+
+all: laba3
+
+laba3: $(OBJS)
+	$(CC) -o laba3 $(OBJS)
+
+main.o: main.c
+	$(CC) $(CFLAGS) -c main.c -o main.o
+
+queue.o: queue.c queue.h
+	$(CC) $(CFLAGS) -c queue.c -o queue.o
+
+sort.o: sort.c sort.h queue.h
+	$(CC) $(CFLAGS) -c sort.c -o sort.o
+
+file_io.o: file_io.c file_io.h sort.h queue.h
+	$(CC) $(CFLAGS) -c file_io.c -o file_io.o
+
+benchmark.o: benchmark.c benchmark.h file_io.h sort.h queue.h
+	$(CC) $(CFLAGS) -c benchmark.c -o benchmark.o
+
+clean:
+	rm -f laba3 $(OBJS)
