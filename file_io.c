@@ -9,6 +9,31 @@
 #define TOKEN_BUF_SIZE 64
 #define PATH_BUF_SIZE 512
 
+int file_write_queue(const char *path, const Queue *q) {
+    if (path == NULL || q == NULL)
+        return -1;
+
+    FILE *fp = fopen(path, "w");
+    if (fp == NULL)
+        return -1;
+
+    int status = 0;
+    for (const Node *node = q->head; node != NULL; node = node->next) {
+        const char *separator = (node == q->head) ? "" : " ";
+        if (fprintf(fp, "%s%lld", separator, node->value) < 0) {
+            status = -1;
+            break;
+        }
+    }
+
+    if (status == 0 && fputc('\n', fp) == EOF)
+        status = -1;
+    if (fclose(fp) != 0)
+        status = -1;
+
+    return status;
+}
+
 static int parse_and_enqueue_token(const char *token, Queue *q) {
     char *endptr = NULL;
     errno = 0;
