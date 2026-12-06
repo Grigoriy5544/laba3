@@ -9,7 +9,7 @@ all: laba3
 laba3: $(OBJS)
 	$(CC) -o laba3 $(OBJS)
 
-main.o: main.c
+main.o: main.c file_io.h queue.h
 	$(CC) $(CFLAGS) -c main.c -o main.o
 
 queue.o: queue.c queue.h
