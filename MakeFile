@@ -24,7 +24,7 @@ file_io.o: file_io.c file_io.h sort.h queue.h
 benchmark.o: benchmark.c benchmark.h file_io.h sort.h queue.h
 	$(CC) $(CFLAGS) -c benchmark.c -o benchmark.o
 
-ui.o: ui.c ui.h queue.h
+ui.o: ui.c ui.h benchmark.h file_io.h queue.h sort.h
 	$(CC) $(CFLAGS) -c ui.c -o ui.o
 
 clean:
