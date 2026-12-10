@@ -78,7 +78,7 @@ int queue_copy(const Queue *src, Queue *dst) {
     Queue tmp;
     queue_init(&tmp);
 
-    const Node *p = src->head;
+    Node *p = src->head;
     while (p != NULL) {
         if (queue_enqueue(&tmp, p->value) != 0) {
             queue_clear(&tmp);
@@ -92,7 +92,7 @@ int queue_copy(const Queue *src, Queue *dst) {
     return 0;
 }
 
-static Node *get_node_at(const Queue *q, size_t index) {
+Node *get_node_at(Queue *q, size_t index) {
     if (q == NULL || index >= q->size) return NULL;
 
     Node *node = NULL;

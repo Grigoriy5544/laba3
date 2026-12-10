@@ -16,18 +16,11 @@ static const size_t BENCH_SIZES[] = {
 };
 #define BENCH_COUNT (sizeof(BENCH_SIZES) / sizeof(BENCH_SIZES[0]))
 
-static int ensure_dir(const char *dir) {
-    if (mkdir(dir, 0755) != 0 && errno != EEXIST) {
-        return -1;
-    }
-    return 0;
-}
-
-static void build_dataset_path(size_t n, char *buf, size_t size) {
+void build_dataset_path(size_t n, char *buf, size_t size) {
     snprintf(buf, size, "data/test_%zu.txt", n);
 }
 
-static int all_datasets_exist(void) {
+int all_datasets_exist(void) {
     for (size_t i = 0; i < BENCH_COUNT; i++) {
         char path[128];
         build_dataset_path(BENCH_SIZES[i], path, sizeof(path));
@@ -40,13 +33,13 @@ static int all_datasets_exist(void) {
     return 1;
 }
 
-static int is_sorted_and_valid(const Queue *q) {
+int is_sorted_and_valid(Queue *q) {
     if (q == NULL) return 0;
     if (q->size == 0) return (q->head == NULL && q->tail == NULL);
 
     size_t count = 0;
-    const Node *prev = NULL;
-    for (const Node *cur = q->head; cur != NULL; cur = cur->next) {
+    Node *prev = NULL;
+    for (Node *cur = q->head; cur != NULL; cur = cur->next) {
         if (cur->prev != prev) return 0;
         if (cur->next != NULL && cur->value > cur->next->value) return 0;
         prev = cur;
@@ -56,7 +49,7 @@ static int is_sorted_and_valid(const Queue *q) {
 }
 
 int benchmark_generate_datasets(void) {
-    if (ensure_dir("data") != 0) {
+    if (mkdir("data", 0755) != 0 && errno != EEXIST) {
         return -1;
     }
 
@@ -94,7 +87,7 @@ int benchmark_generate_datasets(void) {
     return 0;
 }
 
-static int measure_algorithm(const Queue *base, int is_hoare, int repeats, double *out_ms) {
+int measure_algorithm(Queue *base, int is_hoare, int repeats, double *out_ms) {
     double total_sec = 0.0;
 
     for (int r = 0; r < repeats; r++) {

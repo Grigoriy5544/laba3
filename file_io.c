@@ -18,9 +18,8 @@ int file_write_queue(const char *path, const Queue *q) {
         return -1;
 
     int status = 0;
-    for (const Node *node = q->head; node != NULL; node = node->next) {
-        const char *separator = (node == q->head) ? "" : " ";
-        if (fprintf(fp, "%s%lld", separator, node->value) < 0) {
+    for (Node *node = q->head; node != NULL; node = node->next) {
+        if (fprintf(fp, "%s%lld", node == q->head ? "" : " ", node->value) < 0) {
             status = -1;
             break;
         }
@@ -34,7 +33,7 @@ int file_write_queue(const char *path, const Queue *q) {
     return status;
 }
 
-static int parse_and_enqueue_token(const char *token, Queue *q) {
+int parse_and_enqueue_token(char *token, Queue *q) {
     char *endptr = NULL;
     errno = 0;
     long long val = strtoll(token, &endptr, 10);
@@ -111,7 +110,7 @@ char *file_make_sorted_path(const char *path) {
     if (path == NULL || *path == '\0')
         return NULL;
 
-    const char suffix[] = ".sorted";
+    char suffix[] = ".sorted";
     size_t len = strlen(path);
     if (len > SIZE_MAX - sizeof suffix)
         return NULL;
@@ -125,12 +124,12 @@ char *file_make_sorted_path(const char *path) {
     return sorted_path;
 }
 
-static int queues_match(const Queue *first, const Queue *second) {
+int queues_match(Queue *first, Queue *second) {
     if (first->size != second->size)
         return 0;
 
-    const Node *right = second->head;
-    for (const Node *left = first->head; left != NULL; left = left->next) {
+    Node *right = second->head;
+    for (Node *left = first->head; left != NULL; left = left->next) {
         if (left->value != right->value)
             return 0;
         right = right->next;
@@ -138,8 +137,8 @@ static int queues_match(const Queue *first, const Queue *second) {
     return 1;
 }
 
-static void print_queue_inline(const Queue *q) {
-    for (const Node *cur = q->head; cur != NULL; cur = cur->next) {
+static void print_queue_inline(Queue *q) {
+    for (Node *cur = q->head; cur != NULL; cur = cur->next) {
         printf("%lld", cur->value);
         if (cur->next != NULL) {
             printf(" ");
