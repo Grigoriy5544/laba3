@@ -2,24 +2,16 @@
 #include "file_io.h"
 #include "queue.h"
 #include "sort.h"
-#include <errno.h>
 #include <stdio.h>
 #include <stdlib.h>
-#include <sys/stat.h>
 #include <unistd.h>
 
-#define BENCH_SEED 20260301U
-#define RAND_RANGE_MIN (-100000)
-#define RAND_RANGE_MAX 100000
+#define BENCH_REPEATS 3
 
 int BENCH_SIZES[] = {
-    100, 500, 1000, 2500, 5000, 7500, 10000, 15000, 20000, 30000, 50000, 75000, 100000
+    100, 500, 1000, 2000, 2500, 4000, 5000, 7500, 9000, 10000
 };
 #define BENCH_COUNT ((int) (sizeof(BENCH_SIZES) / sizeof(BENCH_SIZES[0])))
-
-void build_dataset_path(int n, char *buf, size_t size) {
-    snprintf(buf, size, "data/test_%d.txt", n);
-}
 
 int is_sorted_and_valid(Queue *q, int expected) {
     int count = 0;
@@ -33,53 +25,10 @@ int is_sorted_and_valid(Queue *q, int expected) {
     return (last == q->tail && count == expected && (size_t) count == queue_size(q));
 }
 
-int benchmark_generate_datasets(void) {
-    if (mkdir("data", 0755) != 0 && errno != EEXIST) {
-        return -1;
-    }
-
-    long long span = (long long) RAND_RANGE_MAX - (long long) RAND_RANGE_MIN + 1;
-
-    for (int i = 0; i < BENCH_COUNT; i++) {
-        int n = BENCH_SIZES[i];
-        char path[128];
-        build_dataset_path(n, path, sizeof(path));
-
-        FILE *fp = fopen(path, "wx");
-        if (fp == NULL) {
-            if (errno == EEXIST)
-                continue;
-            fprintf(stderr, "Не удалось создать файл %s.\n", path);
-            return -1;
-        }
-
-        srand(BENCH_SEED + (unsigned int) n);
-        int result = 0;
-        for (int j = 0; j < n; j++) {
-            long long val = (long long) RAND_RANGE_MIN + ((long long) rand() % span);
-            if (fprintf(fp, "%lld%c", val, j + 1 == n ? '\n' : ' ') < 0) {
-                result = -1;
-                break;
-            }
-        }
-
-        if (fclose(fp) != 0)
-            result = -1;
-        if (result != 0) {
-            remove(path);
-            fprintf(stderr, "Не удалось записать файл %s.\n", path);
-            return -1;
-        }
-        printf("Создан тестовый файл: %s (%d элементов)\n", path, n);
-    }
-
-    return 0;
-}
-
-int measure_algorithm(Queue *base, int count, int is_hoare, int repeats, double *out_ms) {
+int measure_algorithm(Queue *base, int count, int is_hoare, double *out_ms) {
     double total_sec = 0.0;
 
-    for (int r = 0; r < repeats; r++) {
+    for (int r = 0; r < BENCH_REPEATS; r++) {
         Queue copy;
         queue_init(&copy);
         if (queue_copy(base, &copy) != 0) {
@@ -100,7 +49,7 @@ int measure_algorithm(Queue *base, int count, int is_hoare, int repeats, double 
         queue_clear(&copy);
     }
 
-    *out_ms = (total_sec / (double) repeats) * 1000.0;
+    *out_ms = total_sec * 1000.0 / BENCH_REPEATS;
     return 0;
 }
 
@@ -115,7 +64,7 @@ int write_benchmark(FILE *csv) {
     for (int i = 0; i < BENCH_COUNT; i++) {
         int n = BENCH_SIZES[i];
         char path[128];
-        build_dataset_path(n, path, sizeof(path));
+        snprintf(path, sizeof(path), "data/test_%d.txt", n);
 
         Queue base;
         queue_init(&base);
@@ -130,12 +79,11 @@ int write_benchmark(FILE *csv) {
             return -1;
         }
 
-        int repeats = (n <= 5000) ? 3 : 1;
         double sel_ms = 0.0;
         double hoare_ms = 0.0;
 
-        if (measure_algorithm(&base, n, 0, repeats, &sel_ms) != 0 ||
-            measure_algorithm(&base, n, 1, repeats, &hoare_ms) != 0) {
+        if (measure_algorithm(&base, n, 0, &sel_ms) != 0 ||
+            measure_algorithm(&base, n, 1, &hoare_ms) != 0) {
             queue_clear(&base);
             return -1;
         }
@@ -151,9 +99,6 @@ int write_benchmark(FILE *csv) {
 }
 
 int benchmark_run_all(void) {
-    if (benchmark_generate_datasets() != 0)
-        return -1;
-
     char temporary[] = "benchmark_results.XXXXXX";
     int fd = mkstemp(temporary);
     if (fd < 0)
