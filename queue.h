@@ -4,7 +4,6 @@
 
 typedef struct Node {
     long long value;
-    struct Node *prev;
     struct Node *next;
 } Node;
 
@@ -15,14 +14,13 @@ typedef struct {
 } Queue;
 
 void queue_init(Queue *q);
-int queue_is_empty(const Queue *q);
+int queue_is_empty(Queue *q);
+size_t queue_size(Queue *q);
 void queue_clear(Queue *q);
 int queue_enqueue(Queue *q, long long value);
 int queue_dequeue(Queue *q, long long *out);
-int queue_copy(const Queue *src, Queue *dst);
-int queue_insert_at(Queue *q, size_t index, long long value);
-int queue_remove_at(Queue *q, size_t index, long long *out);
-int queue_edit_at(Queue *q, size_t index, long long new_value);
-void queue_swap_nodes(Queue *q, Node *a, Node *b);
+int queue_copy(Queue *src, Queue *dst);
+Node *queue_take_node(Queue *q);
+void queue_put_node(Queue *q, Node *node);
 
 #endif

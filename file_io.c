@@ -9,7 +9,7 @@
 
 #define TOKEN_BUF_SIZE 64
 
-int file_write_queue(const char *path, const Queue *q) {
+int file_write_queue(const char *path, Queue *q) {
     if (path == NULL || q == NULL)
         return -1;
 
@@ -43,7 +43,7 @@ int parse_and_enqueue_token(char *token, Queue *q) {
     return queue_enqueue(q, val);
 }
 
-int file_read_queue(const char *path, Queue *q) {
+int file_read_queue(char *path, Queue *q) {
     if (path == NULL || q == NULL)
         return -1;
 
@@ -55,7 +55,7 @@ int file_read_queue(const char *path, Queue *q) {
     queue_init(&tmp);
 
     char token[TOKEN_BUF_SIZE];
-    size_t len = 0;
+    int len = 0;
     int ch;
 
     while ((ch = fgetc(fp)) != EOF) {
@@ -125,16 +125,15 @@ char *file_make_sorted_path(const char *path) {
 }
 
 int queues_match(Queue *first, Queue *second) {
-    if (first->size != second->size)
-        return 0;
-
+    Node *left = first->head;
     Node *right = second->head;
-    for (Node *left = first->head; left != NULL; left = left->next) {
+    while (left != NULL && right != NULL) {
         if (left->value != right->value)
             return 0;
+        left = left->next;
         right = right->next;
     }
-    return 1;
+    return left == NULL && right == NULL;
 }
 
 static void print_queue_inline(Queue *q) {
@@ -147,7 +146,7 @@ static void print_queue_inline(Queue *q) {
     printf("\n");
 }
 
-int file_handle_cli_view(const char *path) {
+int file_handle_cli_view(char *path) {
     if (path == NULL)
         return -1;
 

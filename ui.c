@@ -10,7 +10,6 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
-#include <sys/types.h>
 
 int read_line(const char *prompt, char **line, size_t *capacity) {
     fputs(prompt, stdout);
@@ -125,42 +124,45 @@ void print_queue_numbered(Queue *q) {
 }
 
 int update_queue(Queue *q, long long choice) {
-    size_t positions = q->size;
-    if (choice == 2)
-        positions++;
-    if (positions == 0) {
+    if (choice != 2 && queue_is_empty(q)) {
         puts("Очередь пуста.");
         return 1;
     }
 
-    long long position;
-    int result = read_number("Номер элемента: ", 1, (long long) positions, &position);
-    if (result != 1)
-        return result;
-
-    size_t index = (size_t) (position - 1);
     if (choice == 3) {
-        if (queue_remove_at(q, index, NULL) != 0)
-            fputs("Не удалось удалить элемент.\n", stderr);
-        else
-            print_queue_numbered(q);
+        long long removed;
+        queue_dequeue(q, &removed);
+        printf("С головы удалено: %lld\n", removed);
+        print_queue_numbered(q);
         return 1;
     }
 
+    size_t count = 0;
+    long long position = 0;
+    if (choice == 4) {
+        count = queue_size(q);
+        int result = read_number("Номер элемента: ", 1, (long long) count, &position);
+        if (result != 1)
+            return result;
+    }
+
     long long value;
-    result = read_number("Значение элемента: ", LLONG_MIN, LLONG_MAX, &value);
+    int result = read_number("Значение элемента: ", LLONG_MIN, LLONG_MAX, &value);
     if (result != 1)
         return result;
 
-    if (choice == 2)
-        result = queue_insert_at(q, index, value);
-    else
-        result = queue_edit_at(q, index, value);
+    if (choice == 2 && queue_enqueue(q, value) != 0) {
+        fputs("Не удалось добавить элемент.\n", stderr);
+        return 1;
+    }
 
-    if (result != 0)
-        fputs("Не удалось изменить очередь.\n", stderr);
-    else
-        print_queue_numbered(q);
+    for (size_t i = 0; i < count; i++) {
+        Node *node = queue_take_node(q);
+        if (i + 1 == (size_t) position)
+            node->value = value;
+        queue_put_node(q, node);
+    }
+    print_queue_numbered(q);
     return 1;
 }
 
@@ -203,14 +205,14 @@ int sort_and_save(Queue *q, int use_hoare) {
 int run_menu(Queue *q) {
     while (1) {
         puts("\nМеню:\n"
-             "1. Показать очередь\n"
-             "2. Вставить элемент\n"
-             "3. Удалить элемент\n"
-             "4. Изменить элемент\n"
-             "5. Сортировать прямым выбором и сохранить\n"
-             "6. Сортировать методом Хоара и сохранить\n"
-             "7. Сравнить время сортировок на тестовых файлах\n"
-             "0. Завершить сеанс");
+            "1. Показать очередь\n"
+            "2. Добавить в хвост\n"
+            "3. Удалить из головы\n"
+            "4. Изменить элемент по номеру\n"
+            "5. Сортировать прямым выбором и сохранить\n"
+            "6. Сортировать методом Хоара и сохранить\n"
+            "7. Сравнить время сортировок на тестовых файлах\n"
+            "0. Завершить сеанс");
 
         long long choice;
         int result = read_number("Выберите действие: ", 0, 7, &choice);
@@ -250,7 +252,7 @@ int run_menu(Queue *q) {
     }
 }
 
-int ui_run_interactive(void) {
+int ui_run(void) {
     while (1) {
         Queue q;
         queue_init(&q);

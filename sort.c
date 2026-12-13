@@ -1,102 +1,143 @@
 #include "sort.h"
 #include <time.h>
 
-int selection_sort_queue(Queue *q) {
-    if (q == NULL) return -1;
-    if (q->size < 2) return 0;
+void move_nodes(Queue *src, Queue *dst, size_t count) {
+    for (size_t i = 0; i < count; i++)
+        queue_put_node(dst, queue_take_node(src));
+}
 
-    Node *cur = q->head;
-    while (cur->next != NULL) {
-        Node *min_node = cur;
-        for (Node *scan = cur->next; scan != NULL; scan = scan->next) {
-            if (min_node->value > scan->value)
-                min_node = scan;
+void drain(Queue *src, Queue *dst) {
+    Node *node;
+    while ((node = queue_take_node(src)) != NULL)
+        queue_put_node(dst, node);
+}
+
+int selection_sort_queue(Queue *q) {
+    if (q == NULL)
+        return -1;
+
+    Queue sorted = {0};
+    for (size_t count = queue_size(q); count > 0; count--) {
+        Node *min = q->head;
+        for (Node *node = min->next; node != NULL; node = node->next) {
+            if (node->value < min->value)
+                min = node;
         }
-        if (min_node != cur) {
-            queue_swap_nodes(q, cur, min_node);
-            cur = min_node->next;
-        } else
-            cur = cur->next;
+
+        for (size_t i = 0; i < count; i++) {
+            Node *node = queue_take_node(q);
+            queue_put_node(node == min ? &sorted : q, node);
+        }
     }
+
+    drain(&sorted, q);
     return 0;
 }
 
-static void quicksort_hoare_range(Queue *q, Node *low, Node *high, long long l, long long r) {
-    while (l < r) {
-        Node *before_l = low->prev;
-        Node *after_r = high->next;
+Node *node_at(Queue *q, size_t index) {
+    Node *node = q->head;
+    for (size_t i = 0; i < index; i++)
+        node = node->next;
+    return node;
+}
 
-        Node *mid_node = low;
-        long long mid_offset = (r - l) / 2;
-        for (long long k = 0; k < mid_offset; k++)
-            mid_node = mid_node->next;
+void reverse_queue(Queue *q) {
+    if (queue_size(q) < 2)
+        return;
 
-        long long pivot = mid_node->value;
+    Queue front = {0};
+    move_nodes(q, &front, queue_size(q) / 2);
+    reverse_queue(&front);
+    reverse_queue(q);
+    drain(&front, q);
+}
 
-        long long i = l;
-        long long j = r;
-        Node *pi = low;
-        Node *pj = high;
+Node *take_from_end(Queue *near, Queue *far) {
+    if (queue_is_empty(near)) {
+        Queue retained = {0};
+        move_nodes(far, &retained, queue_size(far) / 2);
+        reverse_queue(far);
+        drain(far, near);
+        drain(&retained, far);
+    }
+    return queue_take_node(near);
+}
 
-        while (1) {
-            while (pi->value < pivot) {
-                pi = pi->next;
-                i++;
-            }
-            while (pj->value > pivot) {
-                pj = pj->prev;
-                j--;
-            }
-            if (i >= j)
-                break;
+void partition(Queue *q, Queue *lower) {
+    size_t remaining = queue_size(q);
+    long long pivot = node_at(q, (remaining - 1) / 2)->value;
+    Queue left_scan = {0};
+    Queue upper_reversed = {0};
+    move_nodes(q, &left_scan, remaining / 2);
+    reverse_queue(q);
 
-            queue_swap_nodes(q, pi, pj);
-
-            Node *tmp = pi;
-            pi = pj;
-            pj = tmp;
-
-            pi = pi->next;
-            i++;
-            pj = pj->prev;
-            j--;
+    Node *left = NULL;
+    while (remaining > 1) {
+        if (left == NULL)
+            left = take_from_end(&left_scan, q);
+        if (left->value < pivot) {
+            queue_put_node(lower, left);
+            remaining--;
+            left = NULL;
+            continue;
         }
 
-        Node *new_low = (before_l != NULL) ? before_l->next : q->head;
-        Node *new_high = (after_r != NULL) ? after_r->prev : q->tail;
-        Node *left_end = pj;
-        Node *right_start = pj->next;
+        Node *right = take_from_end(q, &left_scan);
+        if (right->value > pivot) {
+            queue_put_node(&upper_reversed, right);
+            remaining--;
+            continue;
+        }
 
-        long long left_len = j - l + 1;
-        long long right_len = r - j;
-        if (left_len < right_len) {
-            if (l < j)
-                quicksort_hoare_range(q, new_low, left_end, l, j);
+        queue_put_node(lower, right);
+        queue_put_node(&upper_reversed, left);
+        remaining -= 2;
+        left = NULL;
+    }
 
-            low = right_start;
-            high = new_high;
-            l = j + 1;
+    if (remaining == 1) {
+        if (left == NULL)
+            left = take_from_end(&left_scan, q);
+        queue_put_node(left->value <= pivot ? lower : &upper_reversed, left);
+    }
+
+    reverse_queue(&upper_reversed);
+    drain(&upper_reversed, q);
+}
+
+void quicksort_hoare_range(Queue *q) {
+    Queue prefix = {0};
+    Queue suffix_reversed = {0};
+    while (queue_size(q) > 1) {
+        Queue left = {0};
+        partition(q, &left);
+
+        if (queue_size(&left) <= queue_size(q)) {
+            quicksort_hoare_range(&left);
+            drain(&left, &prefix);
         } else {
-            if (j + 1 < r)
-                quicksort_hoare_range(q, right_start, new_high, j + 1, r);
-
-            low = new_low;
-            high = left_end;
-            r = j;
+            quicksort_hoare_range(q);
+            reverse_queue(q);
+            drain(q, &suffix_reversed);
+            drain(&left, q);
         }
     }
+    drain(q, &prefix);
+    reverse_queue(&suffix_reversed);
+    drain(&suffix_reversed, &prefix);
+    drain(&prefix, q);
 }
 
 int quicksort_hoare_queue(Queue *q) {
-    if (q == NULL) return -1;
-    if (q->size < 2) return 0;
-
-    quicksort_hoare_range(q, q->head, q->tail, 0, (long long) q->size - 1);
+    if (q == NULL)
+        return -1;
+    quicksort_hoare_range(q);
     return 0;
 }
 
 double get_monotonic_time_sec(void) {
     struct timespec ts;
-    clock_gettime(CLOCK_MONOTONIC, &ts);
+    if (clock_gettime(CLOCK_MONOTONIC, &ts) != 0)
+        return -1.0;
     return (double) ts.tv_sec + (double) ts.tv_nsec * 1e-9;
 }
