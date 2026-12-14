@@ -152,7 +152,7 @@ int quicksort_hoare_queue(Queue *q) {
     return 0;
 }
 
-double get_monotonic_time_sec(void) {
+double get_time(void) {
     struct timespec ts;
     if (clock_gettime(CLOCK_MONOTONIC, &ts) != 0)
         return -1.0;
