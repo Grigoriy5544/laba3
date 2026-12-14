@@ -1,0 +1,6 @@
+*.o
+/laba3
+/.idea/
+/row.txt
+/row.txt.sorted
+/benchmark_results.csv
