@@ -8,40 +8,35 @@
 #include <stdlib.h>
 #include <string.h>
 
-#define TOKEN_BUF_SIZE 64
-
-int file_write_queue(char *path, Queue *q) {
-    if (path == NULL || q == NULL)
-        return -1;
-
-    FILE *fp = fopen(path, "w");
-    if (fp == NULL)
-        return -1;
-
-    int status = 0;
-    for (Node *node = q->head; node != NULL; node = node->next) {
-        if (fprintf(fp, "%s%d", node == q->head ? "" : " ", node->value) < 0) {
-            status = -1;
-            break;
-        }
-    }
-
-    if (status == 0 && fputc('\n', fp) == EOF)
-        status = -1;
-    if (fclose(fp) != 0)
-        status = -1;
-
-    return status;
+int parse_number(char *text, char **end, int *value) {
+    errno = 0;
+    long long parsed = strtoll(text, end, 10);
+    if (*end == text || errno == ERANGE || parsed < INT_MIN || parsed > INT_MAX)
+        return 0;
+    *value = (int) parsed;
+    return 1;
 }
 
-int parse_and_enqueue_token(char *token, Queue *q) {
-    char *endptr = NULL;
-    errno = 0;
-    long long val = strtoll(token, &endptr, 10);
-    if (errno == ERANGE || val < INT_MIN || val > INT_MAX || endptr == token || *endptr != '\0') {
-        return -1;
+int parse_sequence(char *line, Queue *q) {
+    while (*line != '\0') {
+        if (isspace((unsigned char) *line)) {
+            line++;
+            continue;
+        }
+
+        char *end;
+        int value;
+        if (!parse_number(line, &end, &value) ||
+            (*end != '\0' && !isspace((unsigned char) *end))) {
+            return 1;
+        }
+
+        if (queue_enqueue(q, value) != 0)
+            return -1;
+        line = end;
     }
-    return queue_enqueue(q, (int) val);
+
+    return 0;
 }
 
 int file_read_queue(char *path, Queue *q) {
@@ -52,59 +47,56 @@ int file_read_queue(char *path, Queue *q) {
     if (fp == NULL)
         return -1;
 
-    Queue tmp;
-    queue_init(&tmp);
+    Queue tmp = {0};
+    char *line = NULL;
+    size_t capacity = 0;
+    ssize_t length;
+    int status = 0;
 
-    char token[TOKEN_BUF_SIZE];
-    int len = 0;
-    int ch;
-
-    while ((ch = fgetc(fp)) != EOF) {
-        if (isspace((unsigned char) ch)) {
-            if (len > 0) {
-                token[len] = '\0';
-                if (parse_and_enqueue_token(token, &tmp) != 0) {
-                    fclose(fp);
-                    queue_clear(&tmp);
-                    return -1;
-                }
-                len = 0;
-            }
-        } else {
-            if (ch == '\0' || len + 1 >= TOKEN_BUF_SIZE) {
-                fclose(fp);
-                queue_clear(&tmp);
-                return -1;
-            }
-            token[len++] = (char) ch;
+    while ((length = getline(&line, &capacity, fp)) >= 0) {
+        if (memchr(line, '\0', (size_t) length) || parse_sequence(line, &tmp) != 0) {
+            status = -1;
+            break;
         }
     }
-
-    if (ferror(fp)) {
-        fclose(fp);
-        queue_clear(&tmp);
-        return -1;
-    }
-
-    if (len > 0) {
-        token[len] = '\0';
-        if (parse_and_enqueue_token(token, &tmp) != 0) {
-            fclose(fp);
-            queue_clear(&tmp);
-            return -1;
-        }
-    }
-
+    free(line);
+    if (!feof(fp) || ferror(fp) || queue_is_empty(&tmp))
+        status = -1;
     fclose(fp);
 
-    if (queue_is_empty(&tmp)) {
+    if (status != 0) {
         queue_clear(&tmp);
         return -1;
     }
-
     queue_clear(q);
     *q = tmp;
     return 0;
+}
+
+int write_row(FILE *fp, Queue *q) {
+    for (Node *node = q->head; node != NULL; node = node->next) {
+        if (fprintf(fp, "%s%d", node == q->head ? "" : " ", node->value) < 0)
+            return -1;
+    }
+    return fputc('\n', fp) == EOF ? -1 : 0;
+}
+
+void print_queue_inline(Queue *q) {
+    write_row(stdout, q);
+}
+
+int file_write_queue(char *path, Queue *q) {
+    if (path == NULL || q == NULL)
+        return -1;
+
+    FILE *fp = fopen(path, "w");
+    if (fp == NULL)
+        return -1;
+
+    int status = write_row(fp, q);
+    if (fclose(fp) != 0)
+        return -1;
+    return status;
 }
 
 char *file_make_sorted_path(char *path) {
@@ -116,76 +108,28 @@ char *file_make_sorted_path(char *path) {
     if (len > SIZE_MAX - sizeof suffix)
         return NULL;
 
-    char *sorted_path = malloc(len + sizeof suffix);
+    char *sorted_path = calloc(len + sizeof suffix, sizeof(char));
     if (sorted_path == NULL)
         return NULL;
 
-    memcpy(sorted_path, path, len);
-    memcpy(sorted_path + len, suffix, sizeof suffix);
+    strcpy(sorted_path, path);
+    strcat(sorted_path, suffix);
     return sorted_path;
 }
 
-int queues_match(Queue *first, Queue *second) {
-    Node *left = first->head;
-    Node *right = second->head;
-    while (left != NULL && right != NULL) {
-        if (left->value != right->value)
-            return 0;
-        left = left->next;
-        right = right->next;
-    }
-    return left == NULL && right == NULL;
-}
-
-void print_queue_inline(Queue *q) {
-    for (Node *cur = q->head; cur != NULL; cur = cur->next) {
-        printf("%d", cur->value);
-        if (cur->next != NULL) {
-            printf(" ");
-        }
-    }
-    printf("\n");
-}
-
 int file_handle_cli_view(char *path) {
-    if (path == NULL)
+    Queue q = {0};
+    if (file_read_queue(path, &q) != 0)
         return -1;
-
-    Queue original;
-    queue_init(&original);
-    if (file_read_queue(path, &original) != 0) {
-        queue_clear(&original);
-        return -1;
-    }
-
-    Queue sorted;
-    queue_init(&sorted);
-    if (queue_copy(&original, &sorted) != 0 || quicksort_hoare_queue(&sorted) != 0) {
-        queue_clear(&original);
-        queue_clear(&sorted);
-        return -1;
-    }
-
-    Queue saved;
-    queue_init(&saved);
-    char *paired_path = file_make_sorted_path(path);
-    int saved_matches = paired_path != NULL && file_read_queue(paired_path, &saved) == 0 &&
-                        queues_match(&saved, &sorted);
 
     printf("Предыдущий введенный ряд (%s):\n", path);
-    print_queue_inline(&original);
+    print_queue_inline(&q);
 
-    if (saved_matches) {
-        printf("\nОтсортированный ряд (%s):\n", paired_path);
-        print_queue_inline(&saved);
-    } else {
-        printf("\nОтсортированный ряд (рассчитан из исходного файла):\n");
-        print_queue_inline(&sorted);
+    int result = quicksort_hoare_queue(&q);
+    if (result == 0) {
+        puts("\nОтсортированный ряд:");
+        print_queue_inline(&q);
     }
-
-    free(paired_path);
-    queue_clear(&saved);
-    queue_clear(&original);
-    queue_clear(&sorted);
-    return 0;
+    queue_clear(&q);
+    return result;
 }

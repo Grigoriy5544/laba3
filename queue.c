@@ -58,7 +58,7 @@ int queue_enqueue(Queue *q, int value) {
     if (q == NULL)
         return -1;
 
-    Node *node = malloc(sizeof(Node));
+    Node *node = calloc(1, sizeof(Node));
     if (node == NULL)
         return -1;
 

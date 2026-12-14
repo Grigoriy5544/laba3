@@ -2,6 +2,8 @@
 #define SEM1LABA3_FILE_IO_H
 #include "queue.h"
 
+int parse_number(char *text, char **end, int *value);
+int parse_sequence(char *line, Queue *q);
 void print_queue_inline(Queue *q);
 int file_write_queue(char *path, Queue *q);
 int file_read_queue(char *path, Queue *q);

@@ -5,7 +5,6 @@
 #include "sort.h"
 
 #include <ctype.h>
-#include <errno.h>
 #include <limits.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -28,37 +27,6 @@ int read_line(char *prompt, char **line, size_t *capacity) {
     return 1;
 }
 
-int parse_number(char *text, char **end, int *value) {
-    errno = 0;
-    long long parsed = strtoll(text, end, 10);
-    if (*end == text || errno == ERANGE || parsed < INT_MIN || parsed > INT_MAX)
-        return 0;
-    *value = (int) parsed;
-    return 1;
-}
-
-int parse_sequence(char *line, Queue *q) {
-    while (*line != '\0') {
-        if (isspace((unsigned char) *line)) {
-            line++;
-            continue;
-        }
-
-        char *end;
-        int value;
-        if (!parse_number(line, &end, &value) ||
-            (*end != '\0' && !isspace((unsigned char) *end))) {
-            return 1;
-        }
-
-        if (queue_enqueue(q, value) != 0)
-            return -1;
-        line = end;
-    }
-
-    return queue_is_empty(q) ? 1 : 0;
-}
-
 int read_sequence(Queue *q) {
     char *line = NULL;
     size_t capacity = 0;
@@ -66,7 +34,7 @@ int read_sequence(Queue *q) {
 
     while ((result = read_line("Введите целые числа через пробел: ", &line, &capacity)) == 1) {
         int status = parse_sequence(line, q);
-        if (status == 0)
+        if (status == 0 && !queue_is_empty(q))
             break;
 
         queue_clear(q);
