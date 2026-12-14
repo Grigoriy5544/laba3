@@ -11,7 +11,7 @@
 #include <stdlib.h>
 #include <string.h>
 
-int read_line(const char *prompt, char **line, size_t *capacity) {
+int read_line(char *prompt, char **line, size_t *capacity) {
     fputs(prompt, stdout);
     fflush(stdout);
 
@@ -28,10 +28,13 @@ int read_line(const char *prompt, char **line, size_t *capacity) {
     return 1;
 }
 
-int parse_number(char *text, char **end, long long *value) {
+int parse_number(char *text, char **end, int *value) {
     errno = 0;
-    *value = strtoll(text, end, 10);
-    return *end != text && errno != ERANGE;
+    long long parsed = strtoll(text, end, 10);
+    if (*end == text || errno == ERANGE || parsed < INT_MIN || parsed > INT_MAX)
+        return 0;
+    *value = (int) parsed;
+    return 1;
 }
 
 int parse_sequence(char *line, Queue *q) {
@@ -42,7 +45,7 @@ int parse_sequence(char *line, Queue *q) {
         }
 
         char *end;
-        long long value;
+        int value;
         if (!parse_number(line, &end, &value) ||
             (*end != '\0' && !isspace((unsigned char) *end))) {
             return 1;
@@ -79,7 +82,7 @@ int read_sequence(Queue *q) {
     return result;
 }
 
-int read_number(const char *prompt, long long min, long long max, long long *value) {
+int read_number(char *prompt, int min, int max, int *value) {
     char *line = NULL;
     size_t capacity = 0;
     int result;
@@ -93,21 +96,14 @@ int read_number(const char *prompt, long long min, long long max, long long *val
                 break;
         }
 
-        if (min == LLONG_MIN && max == LLONG_MAX)
-            puts("Введите одно целое число в диапазоне long long.");
+        if (min == INT_MIN && max == INT_MAX)
+            puts("Введите одно целое число в диапазоне int.");
         else
-            printf("Введите целое число от %lld до %lld.\n", min, max);
+            printf("Введите целое число от %d до %d.\n", min, max);
     }
 
     free(line);
     return result;
-}
-
-void print_queue_inline(Queue *q) {
-    for (Node *node = q->head; node != NULL; node = node->next) {
-        printf("%s%lld", node == q->head ? "" : " ", node->value);
-    }
-    putchar('\n');
 }
 
 void print_queue_numbered(Queue *q) {
@@ -116,38 +112,44 @@ void print_queue_numbered(Queue *q) {
         return;
     }
 
-    size_t number = 1;
+    int number = 0;
     for (Node *node = q->head; node != NULL; node = node->next) {
-        printf("%zu. %lld\n", number, node->value);
+        if (number == INT_MAX)
+            break;
         number++;
+        printf("%d. %d\n", number, node->value);
     }
 }
 
-int update_queue(Queue *q, long long choice) {
+int update_queue(Queue *q, int choice) {
     if (choice != 2 && queue_is_empty(q)) {
         puts("Очередь пуста.");
         return 1;
     }
 
     if (choice == 3) {
-        long long removed;
+        int removed;
         queue_dequeue(q, &removed);
-        printf("С головы удалено: %lld\n", removed);
+        printf("С головы удалено: %d\n", removed);
         print_queue_numbered(q);
         return 1;
     }
 
-    size_t count = 0;
-    long long position = 0;
+    int count = 0;
+    int position = 0;
     if (choice == 4) {
         count = queue_size(q);
-        int result = read_number("Номер элемента: ", 1, (long long) count, &position);
+        if (count < 0) {
+            puts("Слишком много элементов для нумерации.");
+            return 1;
+        }
+        int result = read_number("Номер элемента: ", 1, count, &position);
         if (result != 1)
             return result;
     }
 
-    long long value;
-    int result = read_number("Значение элемента: ", LLONG_MIN, LLONG_MAX, &value);
+    int value;
+    int result = read_number("Значение элемента: ", INT_MIN, INT_MAX, &value);
     if (result != 1)
         return result;
 
@@ -156,9 +158,9 @@ int update_queue(Queue *q, long long choice) {
         return 1;
     }
 
-    for (size_t i = 0; i < count; i++) {
+    for (int i = 0; i < count; i++) {
         Node *node = queue_take_node(q);
-        if (i + 1 == (size_t) position)
+        if (i + 1 == position)
             node->value = value;
         queue_put_node(q, node);
     }
@@ -214,7 +216,7 @@ int run_menu(Queue *q) {
             "7. Сравнить время сортировок на тестовых файлах\n"
             "0. Завершить сеанс");
 
-        long long choice;
+        int choice;
         int result = read_number("Выберите действие: ", 0, 7, &choice);
         if (result != 1)
             return result;
@@ -270,7 +272,7 @@ int ui_run(void) {
         if (result != 1)
             return result < 0;
 
-        long long repeat;
+        int repeat;
         result = read_number("Повторить работу? (1 — да, 0 — нет): ", 0, 1, &repeat);
         if (result != 1 || repeat == 0)
             return result < 0;

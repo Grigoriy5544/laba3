@@ -72,9 +72,9 @@ int write_benchmark(FILE *csv) {
             fprintf(stderr, "Не удалось прочитать файл %s.\n", path);
             return -1;
         }
-        size_t count = queue_size(&base);
-        if (count != (size_t) n) {
-            fprintf(stderr, "%s: ожидалось %d чисел, прочитано %zu.\n", path, n, count);
+        int count = queue_size(&base);
+        if (count != n) {
+            fprintf(stderr, "%s: ожидалось %d чисел, прочитано %d.\n", path, n, count);
             queue_clear(&base);
             return -1;
         }

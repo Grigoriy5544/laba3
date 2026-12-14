@@ -1,8 +1,8 @@
 #include "sort.h"
 #include <time.h>
 
-void move_nodes(Queue *src, Queue *dst, size_t count) {
-    for (size_t i = 0; i < count; i++)
+void move_nodes(Queue *src, Queue *dst, int count) {
+    for (int i = 0; i < count; i++)
         queue_put_node(dst, queue_take_node(src));
 }
 
@@ -17,14 +17,17 @@ int selection_sort_queue(Queue *q) {
         return -1;
 
     Queue sorted = {0};
-    for (size_t count = queue_size(q); count > 0; count--) {
+    int count = queue_size(q);
+    if (count < 0)
+        return -1;
+    for (; count > 0; count--) {
         Node *min = q->head;
         for (Node *node = min->next; node != NULL; node = node->next) {
             if (node->value < min->value)
                 min = node;
         }
 
-        for (size_t i = 0; i < count; i++) {
+        for (int i = 0; i < count; i++) {
             Node *node = queue_take_node(q);
             queue_put_node(node == min ? &sorted : q, node);
         }
@@ -34,22 +37,22 @@ int selection_sort_queue(Queue *q) {
     return 0;
 }
 
-void reverse_queue(Queue *q, size_t count) {
+void reverse_queue(Queue *q, int count) {
     if (count < 2)
         return;
 
     Queue front = {0};
-    size_t half = count / 2;
+    int half = count / 2;
     move_nodes(q, &front, half);
     reverse_queue(&front, half);
     reverse_queue(q, count - half);
     drain(&front, q);
 }
 
-Node *take_from_end(Queue *near, Queue *far, size_t available) {
+Node *take_from_end(Queue *near, Queue *far, int available) {
     if (queue_is_empty(near)) {
         Queue retained = {0};
-        size_t keep = available / 2;
+        int keep = available / 2;
         move_nodes(far, &retained, keep);
         reverse_queue(far, available - keep);
         drain(far, near);
@@ -58,13 +61,13 @@ Node *take_from_end(Queue *near, Queue *far, size_t available) {
     return queue_take_node(near);
 }
 
-size_t partition(Queue *q, Queue *lower, size_t count) {
-    size_t remaining = count;
-    size_t lower_count = 0;
+int partition(Queue *q, Queue *lower, int count) {
+    int remaining = count;
+    int lower_count = 0;
     Queue left_scan = {0};
     Queue upper_reversed = {0};
     move_nodes(q, &left_scan, (count - 1) / 2);
-    long long pivot = q->head->value;
+    int pivot = q->head->value;
     if (count % 2 == 0)
         queue_put_node(&left_scan, queue_take_node(q));
     reverse_queue(q, count - count / 2);
@@ -111,14 +114,14 @@ size_t partition(Queue *q, Queue *lower, size_t count) {
     return lower_count;
 }
 
-void quicksort_hoare_range(Queue *q, size_t count) {
+void quicksort_hoare_range(Queue *q, int count) {
     Queue prefix = {0};
     Queue suffix_reversed = {0};
-    size_t suffix_count = 0;
+    int suffix_count = 0;
     while (count > 1) {
         Queue left = {0};
-        size_t left_count = partition(q, &left, count);
-        size_t right_count = count - left_count;
+        int left_count = partition(q, &left, count);
+        int right_count = count - left_count;
 
         if (left_count <= right_count) {
             quicksort_hoare_range(&left, left_count);
@@ -142,7 +145,10 @@ void quicksort_hoare_range(Queue *q, size_t count) {
 int quicksort_hoare_queue(Queue *q) {
     if (q == NULL)
         return -1;
-    quicksort_hoare_range(q, queue_size(q));
+    int count = queue_size(q);
+    if (count < 0)
+        return -1;
+    quicksort_hoare_range(q, count);
     return 0;
 }
 

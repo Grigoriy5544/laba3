@@ -1,6 +1,7 @@
 #include "queue.h"
 
 #include <stdlib.h>
+#include <limits.h>
 
 void queue_init(Queue *q) {
     if (q != NULL) {
@@ -13,13 +14,16 @@ int queue_is_empty(Queue *q) {
     return q == NULL || q->head == NULL;
 }
 
-size_t queue_size(Queue *q) {
+int queue_size(Queue *q) {
     if (q == NULL)
         return 0;
 
-    size_t count = 0;
-    for (Node *node = q->head; node != NULL; node = node->next)
+    int count = 0;
+    for (Node *node = q->head; node != NULL; node = node->next) {
+        if (count == INT_MAX)
+            return -1;
         count++;
+    }
     return count;
 }
 
@@ -50,7 +54,7 @@ void queue_clear(Queue *q) {
         free(node);
 }
 
-int queue_enqueue(Queue *q, long long value) {
+int queue_enqueue(Queue *q, int value) {
     if (q == NULL)
         return -1;
 
@@ -63,7 +67,7 @@ int queue_enqueue(Queue *q, long long value) {
     return 0;
 }
 
-int queue_dequeue(Queue *q, long long *out) {
+int queue_dequeue(Queue *q, int *out) {
     Node *node = queue_take_node(q);
     if (node == NULL)
         return -1;

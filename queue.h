@@ -1,9 +1,8 @@
 #ifndef SEM1LABA3_QUEUE_H
 #define SEM1LABA3_QUEUE_H
-#include <stddef.h>
 
 typedef struct Node {
-    long long value;
+    int value;
     struct Node *next;
 } Node;
 
@@ -14,10 +13,10 @@ typedef struct {
 
 void queue_init(Queue *q);
 int queue_is_empty(Queue *q);
-size_t queue_size(Queue *q);
+int queue_size(Queue *q);
 void queue_clear(Queue *q);
-int queue_enqueue(Queue *q, long long value);
-int queue_dequeue(Queue *q, long long *out);
+int queue_enqueue(Queue *q, int value);
+int queue_dequeue(Queue *q, int *out);
 int queue_copy(Queue *src, Queue *dst);
 Node *queue_take_node(Queue *q);
 void queue_put_node(Queue *q, Node *node);

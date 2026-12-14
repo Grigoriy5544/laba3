@@ -2,6 +2,7 @@
 #include "sort.h"
 #include <ctype.h>
 #include <errno.h>
+#include <limits.h>
 #include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -9,7 +10,7 @@
 
 #define TOKEN_BUF_SIZE 64
 
-int file_write_queue(const char *path, Queue *q) {
+int file_write_queue(char *path, Queue *q) {
     if (path == NULL || q == NULL)
         return -1;
 
@@ -19,7 +20,7 @@ int file_write_queue(const char *path, Queue *q) {
 
     int status = 0;
     for (Node *node = q->head; node != NULL; node = node->next) {
-        if (fprintf(fp, "%s%lld", node == q->head ? "" : " ", node->value) < 0) {
+        if (fprintf(fp, "%s%d", node == q->head ? "" : " ", node->value) < 0) {
             status = -1;
             break;
         }
@@ -37,10 +38,10 @@ int parse_and_enqueue_token(char *token, Queue *q) {
     char *endptr = NULL;
     errno = 0;
     long long val = strtoll(token, &endptr, 10);
-    if (errno == ERANGE || endptr == token || *endptr != '\0') {
+    if (errno == ERANGE || val < INT_MIN || val > INT_MAX || endptr == token || *endptr != '\0') {
         return -1;
     }
-    return queue_enqueue(q, val);
+    return queue_enqueue(q, (int) val);
 }
 
 int file_read_queue(char *path, Queue *q) {
@@ -106,7 +107,7 @@ int file_read_queue(char *path, Queue *q) {
     return 0;
 }
 
-char *file_make_sorted_path(const char *path) {
+char *file_make_sorted_path(char *path) {
     if (path == NULL || *path == '\0')
         return NULL;
 
@@ -136,9 +137,9 @@ int queues_match(Queue *first, Queue *second) {
     return left == NULL && right == NULL;
 }
 
-static void print_queue_inline(Queue *q) {
+void print_queue_inline(Queue *q) {
     for (Node *cur = q->head; cur != NULL; cur = cur->next) {
-        printf("%lld", cur->value);
+        printf("%d", cur->value);
         if (cur->next != NULL) {
             printf(" ");
         }
