@@ -1,160 +1,173 @@
 #include "sort.h"
 #include <time.h>
 
-void move_nodes(Queue *src, Queue *dst, int count) {
-    for (int i = 0; i < count; i++)
-        queue_put_node(dst, queue_take_node(src));
-}
-
-void drain(Queue *src, Queue *dst) {
-    Node *node;
-    while ((node = queue_take_node(src)) != NULL)
-        queue_put_node(dst, node);
-}
-
-int selection_sort_queue(Queue *q) {
+int selection_sort(Queue *q) {
     if (q == NULL)
         return -1;
 
     Queue sorted = {0};
-    int count = queue_size(q);
-    if (count < 0)
-        return -1;
-    for (; count > 0; count--) {
-        Node *min = q->head;
-        for (Node *node = min->next; node != NULL; node = node->next) {
-            if (node->value < min->value)
-                min = node;
-        }
+    while (!queue_is_empty(q)) {
+        Queue best = {0};
+        Queue rest = {0};
+        int minimum;
+        queue_transfer(q, &best, &minimum);
 
-        for (int i = 0; i < count; i++) {
-            Node *node = queue_take_node(q);
-            queue_put_node(node == min ? &sorted : q, node);
+        Queue current = {0};
+        int value;
+        while (queue_transfer(q, &current, &value) == 0) {
+            if (value < minimum) {
+                queue_transfer(&best, &rest, NULL);
+                queue_transfer(&current, &best, NULL);
+                minimum = value;
+            } else {
+                queue_transfer(&current, &rest, NULL);
+            }
         }
+        queue_transfer(&best, &sorted, NULL);
+        *q = rest;
     }
-
-    drain(&sorted, q);
+    *q = sorted;
     return 0;
 }
 
-void reverse_queue(Queue *q, int count) {
-    if (count < 2)
+void reverse_into(Queue *src, Queue *dst, int count) {
+    if (count < 2) {
+        if (count == 1)
+            queue_transfer(src, dst, NULL);
         return;
+    }
 
-    Queue front = {0};
+    Queue first = {0};
     int half = count / 2;
-    move_nodes(q, &front, half);
-    reverse_queue(&front, half);
-    reverse_queue(q, count - half);
-    drain(&front, q);
+    for (int i = 0; i < half; i++)
+        queue_transfer(src, &first, NULL);
+    reverse_into(src, dst, count - half);
+    reverse_into(&first, dst, half);
 }
 
-Node *take_from_end(Queue *near, Queue *far, int available) {
-    if (queue_is_empty(near)) {
-        Queue retained = {0};
-        int keep = available / 2;
-        move_nodes(far, &retained, keep);
-        reverse_queue(far, available - keep);
-        drain(far, near);
-        drain(&retained, far);
-    }
-    return queue_take_node(near);
+void refill(Queue *empty, Queue *other, int remaining) {
+    Queue keep = {0};
+    int half = remaining / 2;
+    for (int i = 0; i < half; i++)
+        queue_transfer(other, &keep, NULL);
+    reverse_into(other, empty, remaining - half);
+    *other = keep;
 }
 
 int partition(Queue *q, Queue *lower, int count) {
+    Queue left = {0};
+    Queue right = {0};
+    Queue upper = {0};
+    int pivot = 0;
+    int middle = (count - 1) / 2;
+
+    int i = 0;
+    while (i < count && !queue_is_empty(q)) {
+        if (i <= middle)
+            queue_transfer(q, &left, &pivot);
+        else
+            queue_transfer(q, &right, NULL);
+        i++;
+    }
+    if (i != count || !queue_is_empty(q)) {
+        while (!queue_is_empty(&right))
+            queue_transfer(&right, &left, NULL);
+        while (!queue_is_empty(q))
+            queue_transfer(q, &left, NULL);
+        *q = left;
+        return -1;
+    }
+    reverse_into(&right, q, count / 2);
+
+    Queue a = {0};
+    Queue b = {0};
     int remaining = count;
-    int lower_count = 0;
-    Queue left_scan = {0};
-    Queue upper_reversed = {0};
-    move_nodes(q, &left_scan, (count - 1) / 2);
-    int pivot = q->head->value;
-    if (count % 2 == 0)
-        queue_put_node(&left_scan, queue_take_node(q));
-    reverse_queue(q, count - count / 2);
-
-    Node *left = NULL;
-    while (remaining > 1) {
-        if (left == NULL)
-            left = take_from_end(&left_scan, q, remaining);
-        if (left->value < pivot) {
-            queue_put_node(lower, left);
-            lower_count++;
-            remaining--;
-            left = NULL;
+    int left_count = 0;
+    int x = 0, y = 0;
+    while (remaining > 0) {
+        if (queue_is_empty(&left))
+            refill(&left, q, remaining);
+        queue_transfer(&left, &a, &x);
+        remaining--;
+        if (x < pivot) {
+            queue_transfer(&a, lower, NULL);
+            left_count++;
             continue;
         }
 
-        Node *right = take_from_end(q, &left_scan, remaining - 1);
-        if (right->value > pivot) {
-            queue_put_node(&upper_reversed, right);
+        // Задерживаем левый узел, пока справа не найдётся пара для обмена.
+        while (remaining > 0) {
+            if (queue_is_empty(q))
+                refill(q, &left, remaining);
+            queue_transfer(q, &b, &y);
             remaining--;
-            continue;
+            if (y <= pivot)
+                break;
+            queue_transfer(&b, &upper, NULL);
         }
 
-        queue_put_node(lower, right);
-        lower_count++;
-        queue_put_node(&upper_reversed, left);
-        remaining -= 2;
-        left = NULL;
-    }
-
-    if (remaining == 1) {
-        if (left == NULL)
-            left = take_from_end(&left_scan, q, remaining);
-        if (left->value <= pivot) {
-            queue_put_node(lower, left);
-            lower_count++;
+        if (!queue_is_empty(&b)) {
+            queue_transfer(&b, lower, NULL);
+            queue_transfer(&a, &upper, NULL);
+            left_count++;
+        } else if (x == pivot) {
+            queue_transfer(&a, lower, NULL);
+            left_count++;
         } else {
-            queue_put_node(&upper_reversed, left);
+            queue_transfer(&a, &upper, NULL);
         }
     }
 
-    reverse_queue(&upper_reversed, count - lower_count);
-    drain(&upper_reversed, q);
-    return lower_count;
+    reverse_into(&upper, q, count - left_count);
+    return left_count;
 }
 
-void quicksort_hoare_range(Queue *q, int count) {
-    Queue prefix = {0};
-    Queue suffix_reversed = {0};
+int quicksort_range(Queue *q, int count, Queue *sorted) {
+    Queue suffix = {0};
     int suffix_count = 0;
     while (count > 1) {
         Queue left = {0};
         int left_count = partition(q, &left, count);
+        if (left_count < 0)
+            return -1;
         int right_count = count - left_count;
 
         if (left_count <= right_count) {
-            quicksort_hoare_range(&left, left_count);
-            drain(&left, &prefix);
+            quicksort_range(&left, left_count, sorted);
             count = right_count;
         } else {
-            quicksort_hoare_range(q, right_count);
-            reverse_queue(q, right_count);
-            drain(q, &suffix_reversed);
+            Queue right_sorted = {0};
+            quicksort_range(q, right_count, &right_sorted);
+            reverse_into(&right_sorted, &suffix, right_count);
             suffix_count += right_count;
-            drain(&left, q);
+            *q = left;
             count = left_count;
         }
     }
-    drain(q, &prefix);
-    reverse_queue(&suffix_reversed, suffix_count);
-    drain(&suffix_reversed, &prefix);
-    drain(&prefix, q);
+    if (count == 1 && queue_transfer(q, sorted, NULL) != 0)
+        return -1;
+    reverse_into(&suffix, sorted, suffix_count);
+    return 0;
 }
 
-int quicksort_hoare_queue(Queue *q) {
-    if (q == NULL)
+int quicksort_hoare(Queue *q, int count) {
+    if (q == NULL || count < 0)
         return -1;
-    int count = queue_size(q);
-    if (count < 0)
+    Queue sorted = {0};
+    if (count == 0)
+        return queue_is_empty(q) ? 0 : -1;
+    if (quicksort_range(q, count, &sorted) != 0)
         return -1;
-    quicksort_hoare_range(q, count);
+    if (!queue_is_empty(q)) {
+        while (!queue_is_empty(q))
+            queue_transfer(q, &sorted, NULL);
+        *q = sorted;
+        return -1;
+    }
+    *q = sorted;
     return 0;
 }
 
 double get_time(void) {
-    struct timespec ts;
-    if (clock_gettime(CLOCK_MONOTONIC, &ts) != 0)
-        return -1.0;
-    return (double) ts.tv_sec + (double) ts.tv_nsec * 1e-9;
+    return (double) clock() / CLOCKS_PER_SEC;
 }

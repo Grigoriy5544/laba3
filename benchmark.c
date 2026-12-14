@@ -9,22 +9,23 @@ int run_test(FILE *csv, int n) {
     snprintf(path, sizeof(path), "data/test_%d.txt", n);
 
     Queue base = {0};
-    if (file_read_queue(path, &base) != 0 || queue_size(&base) != n) {
+    if (n <= 0 || file_read_queue(path, &base) != n) {
         fprintf(stderr, "Проверьте файл %s и количество чисел в нём.\n", path);
         queue_clear(&base);
         return -1;
     }
 
     Queue copy = {0};
-    if (queue_copy(&base, &copy) != 0) {
+    if (file_read_queue(path, &copy) != n) {
+        queue_clear(&copy);
         queue_clear(&base);
         return -1;
     }
 
     double a = get_time();
-    int selection_res = selection_sort_queue(&base);
+    int selection_res = selection_sort(&base);
     double b = get_time();
-    int hoare_res = quicksort_hoare_queue(&copy);
+    int hoare_res = quicksort_hoare(&copy, n);
     double c = get_time();
 
     queue_clear(&base);
@@ -44,7 +45,7 @@ int run_test(FILE *csv, int n) {
 
 int benchmark_run_all(void) {
     Queue sizes = {0};
-    if (file_read_queue("data/sizes.txt", &sizes) != 0) {
+    if (file_read_queue("data/sizes.txt", &sizes) < 0) {
         fputs("Не удалось прочитать data/sizes.txt.\n", stderr);
         return -1;
     }

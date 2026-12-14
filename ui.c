@@ -27,13 +27,14 @@ int read_line(char *prompt, char **line, size_t *capacity) {
     return 1;
 }
 
-int read_sequence(Queue *q) {
+int read_sequence(Queue *q, int *count) {
     char *line = NULL;
     size_t capacity = 0;
     int result;
 
     while ((result = read_line("Введите целые числа через пробел: ", &line, &capacity)) == 1) {
-        int status = parse_sequence(line, q);
+        *count = 0;
+        int status = parse_sequence(line, q, count);
         if (status == 0 && !queue_is_empty(q))
             break;
 
@@ -74,22 +75,7 @@ int read_number(char *prompt, int min, int max, int *value) {
     return result;
 }
 
-void print_queue_numbered(Queue *q) {
-    if (queue_is_empty(q)) {
-        puts("Очередь пуста.");
-        return;
-    }
-
-    int number = 0;
-    for (Node *node = q->head; node != NULL; node = node->next) {
-        if (number == INT_MAX)
-            break;
-        number++;
-        printf("%d. %d\n", number, node->value);
-    }
-}
-
-int update_queue(Queue *q, int choice) {
+int update_queue(Queue *q, int choice, int *count) {
     if (choice != 2 && queue_is_empty(q)) {
         puts("Очередь пуста.");
         return 1;
@@ -97,21 +83,16 @@ int update_queue(Queue *q, int choice) {
 
     if (choice == 3) {
         int removed;
-        queue_dequeue(q, &removed);
+        if (queue_dequeue(q, &removed) != 0)
+            return -1;
+        (*count)--;
         printf("С головы удалено: %d\n", removed);
-        print_queue_numbered(q);
-        return 1;
+        return print_queue_numbered(q, *count) == 0 ? 1 : -1;
     }
 
-    int count = 0;
     int position = 0;
     if (choice == 4) {
-        count = queue_size(q);
-        if (count < 0) {
-            puts("Слишком много элементов для нумерации.");
-            return 1;
-        }
-        int result = read_number("Номер элемента: ", 1, count, &position);
+        int result = read_number("Номер элемента: ", 1, *count, &position);
         if (result != 1)
             return result;
     }
@@ -121,58 +102,65 @@ int update_queue(Queue *q, int choice) {
     if (result != 1)
         return result;
 
-    if (choice == 2 && queue_enqueue(q, value) != 0) {
-        fputs("Не удалось добавить элемент.\n", stderr);
-        return 1;
+    if (choice == 2) {
+        if (*count == INT_MAX || queue_enqueue(q, value) != 0) {
+            fputs("Не удалось добавить элемент.\n", stderr);
+            return 1;
+        }
+        (*count)++;
+    } else {
+        for (int i = 0; i < *count; i++) {
+            if (i + 1 == position) {
+                if (queue_dequeue(q, NULL) != 0 || queue_enqueue(q, value) != 0)
+                    return -1;
+            } else if (queue_transfer(q, q, NULL) != 0) {
+                return -1;
+            }
+        }
     }
-
-    for (int i = 0; i < count; i++) {
-        Node *node = queue_take_node(q);
-        if (i + 1 == position)
-            node->value = value;
-        queue_put_node(q, node);
-    }
-    print_queue_numbered(q);
-    return 1;
+    return print_queue_numbered(q, *count) == 0 ? 1 : -1;
 }
 
-int sort_and_save(Queue *q, int use_hoare) {
+int sort_and_save(Queue *q, int count, int use_hoare) {
     if (queue_is_empty(q)) {
         puts("Очередь пуста.");
-        return -1;
+        return 1;
     }
 
     char *path = file_make_sorted_path("row.txt");
     if (path == NULL) {
         fputs("Не удалось подготовить имя файла результата.\n", stderr);
-        return -1;
+        return 1;
     }
 
-    Queue sorted;
-    queue_init(&sorted);
-    int result = -1;
-
-    if (queue_copy(q, &sorted) != 0) {
-        fputs("Не удалось скопировать очередь.\n", stderr);
-    } else if (file_write_queue("row.txt", q) != 0) {
+    int result = 1;
+    if (file_write_queue("row.txt", q, count) != 0)
         fputs("Не удалось записать файл row.txt.\n", stderr);
-    } else if ((use_hoare ? quicksort_hoare_queue(&sorted) : selection_sort_queue(&sorted)) != 0) {
+    else if ((use_hoare ? quicksort_hoare(q, count) : selection_sort(q)) != 0)
         fputs("Не удалось отсортировать очередь.\n", stderr);
-    } else if (file_write_queue(path, &sorted) != 0) {
+    else if (file_write_queue(path, q, count) != 0)
         fprintf(stderr, "Не удалось записать файл %s.\n", path);
-    } else {
+    else {
         puts("Отсортированный ряд:");
-        print_queue_inline(&sorted);
+        result = print_queue_inline(q, count);
         printf("Исходный ряд сохранён в row.txt, результат — в %s.\n", path);
-        result = 0;
     }
 
-    queue_clear(&sorted);
     free(path);
     return result;
 }
 
-int run_menu(Queue *q) {
+int show_queue(Queue *q, int count) {
+    if (!queue_is_empty(q)) {
+        puts("Ряд:");
+        if (print_queue_inline(q, count) != 0)
+            return -1;
+        puts("Элементы по номерам:");
+    }
+    return print_queue_numbered(q, count);
+}
+
+int run_menu(Queue *q, int count) {
     while (1) {
         puts("\nМеню:\n"
             "1. Показать очередь\n"
@@ -193,24 +181,23 @@ int run_menu(Queue *q) {
             case 0:
                 return 1;
             case 1:
-                if (!queue_is_empty(q)) {
-                    puts("Ряд:");
-                    print_queue_inline(q);
-                    puts("Элементы по номерам:");
-                }
-                print_queue_numbered(q);
+                if (show_queue(q, count) != 0)
+                    return -1;
                 break;
             case 2:
             case 3:
             case 4:
-                result = update_queue(q, choice);
+                result = update_queue(q, choice, &count);
                 if (result != 1)
                     return result;
                 break;
             case 5:
             case 6:
-                if (sort_and_save(q, choice == 6) == 0)
+                result = sort_and_save(q, count, choice == 6);
+                if (result == 0)
                     return 1;
+                if (result < 0)
+                    return -1;
                 break;
             case 7:
                 puts("Сравнение может занять несколько секунд.");
@@ -227,13 +214,13 @@ int ui_run(void) {
         Queue q;
         queue_init(&q);
 
-        int result = read_sequence(&q);
+        int count = 0;
+        int result = read_sequence(&q, &count);
         if (result == 1) {
-            puts("Ряд:");
-            print_queue_inline(&q);
-            puts("Элементы по номерам:");
-            print_queue_numbered(&q);
-            result = run_menu(&q);
+            if (show_queue(&q, count) != 0)
+                result = -1;
+            else
+                result = run_menu(&q, count);
         }
         queue_clear(&q);
 

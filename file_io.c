@@ -17,7 +17,7 @@ int parse_number(char *text, char **end, int *value) {
     return 1;
 }
 
-int parse_sequence(char *line, Queue *q) {
+int parse_sequence(char *line, Queue *q, int *count) {
     while (*line != '\0') {
         if (isspace((unsigned char) *line)) {
             line++;
@@ -31,8 +31,9 @@ int parse_sequence(char *line, Queue *q) {
             return 1;
         }
 
-        if (queue_enqueue(q, value) != 0)
+        if (*count == INT_MAX || queue_enqueue(q, value) != 0)
             return -1;
+        (*count)++;
         line = end;
     }
 
@@ -51,10 +52,11 @@ int file_read_queue(char *path, Queue *q) {
     char *line = NULL;
     size_t capacity = 0;
     ssize_t length;
+    int count = 0;
     int status = 0;
 
     while ((length = getline(&line, &capacity, fp)) >= 0) {
-        if (memchr(line, '\0', (size_t) length) || parse_sequence(line, &tmp) != 0) {
+        if (memchr(line, '\0', (size_t) length) || parse_sequence(line, &tmp, &count) != 0) {
             status = -1;
             break;
         }
@@ -70,22 +72,38 @@ int file_read_queue(char *path, Queue *q) {
     }
     queue_clear(q);
     *q = tmp;
-    return 0;
+    return count;
 }
 
-int write_row(FILE *fp, Queue *q) {
-    for (Node *node = q->head; node != NULL; node = node->next) {
-        if (fprintf(fp, "%s%d", node == q->head ? "" : " ", node->value) < 0)
+int write_row(FILE *fp, Queue *q, int count, int numbered) {
+    for (int i = 0; i < count; i++) {
+        int value;
+        if (queue_transfer(q, q, &value) != 0)
             return -1;
+
+        if (numbered)
+            fprintf(fp, "%d. %d\n", i + 1, value);
+        else
+            fprintf(fp, "%s%d", i == 0 ? "" : " ", value);
     }
-    return fputc('\n', fp) == EOF ? -1 : 0;
+    if (!numbered)
+        fputc('\n', fp);
+    return ferror(fp) ? -1 : 0;
 }
 
-void print_queue_inline(Queue *q) {
-    write_row(stdout, q);
+int print_queue_inline(Queue *q, int count) {
+    return write_row(stdout, q, count, 0);
 }
 
-int file_write_queue(char *path, Queue *q) {
+int print_queue_numbered(Queue *q, int count) {
+    if (queue_is_empty(q)) {
+        puts("Очередь пуста.");
+        return 0;
+    }
+    return write_row(stdout, q, count, 1);
+}
+
+int file_write_queue(char *path, Queue *q, int count) {
     if (path == NULL || q == NULL)
         return -1;
 
@@ -93,7 +111,7 @@ int file_write_queue(char *path, Queue *q) {
     if (fp == NULL)
         return -1;
 
-    int status = write_row(fp, q);
+    int status = write_row(fp, q, count, 0);
     if (fclose(fp) != 0)
         return -1;
     return status;
@@ -119,16 +137,17 @@ char *file_make_sorted_path(char *path) {
 
 int file_handle_cli_view(char *path) {
     Queue q = {0};
-    if (file_read_queue(path, &q) != 0)
+    int count = file_read_queue(path, &q);
+    if (count < 0)
         return -1;
 
     printf("Предыдущий введенный ряд (%s):\n", path);
-    print_queue_inline(&q);
-
-    int result = quicksort_hoare_queue(&q);
+    int result = print_queue_inline(&q, count);
+    if (result == 0)
+        result = quicksort_hoare(&q, count);
     if (result == 0) {
         puts("\nОтсортированный ряд:");
-        print_queue_inline(&q);
+        result = print_queue_inline(&q, count);
     }
     queue_clear(&q);
     return result;

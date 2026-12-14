@@ -2,8 +2,8 @@
 #define SEM1LABA3_SORT_H
 #include "queue.h"
 
-int selection_sort_queue(Queue *q);
-int quicksort_hoare_queue(Queue *q);
+int selection_sort(Queue *q);
+int quicksort_hoare(Queue *q, int count);
 double get_time(void);
 
 #endif
