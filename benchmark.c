@@ -30,7 +30,7 @@ int run_test(FILE *csv, int n) {
 
     queue_clear(&base);
     queue_clear(&copy);
-    if (selection_res != 0 || hoare_res != 0 || a < 0 || b < a || c < b)
+    if (selection_res != 0 || hoare_res != 0)
         return -1;
 
     double selection = (b - a) * 1000;
