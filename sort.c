@@ -144,7 +144,7 @@ void quicksort_hoare_range(Queue *q, int count) {
 
 int quicksort_hoare_queue(Queue *q) {
     if (q == NULL)
-        return -1;
+        return -1;6
     int count = queue_size(q);
     if (count < 0)
         return -1;
