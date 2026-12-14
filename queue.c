@@ -6,7 +6,6 @@ void queue_init(Queue *q) {
     if (q != NULL) {
         q->head = NULL;
         q->tail = NULL;
-        q->size = 0;
     }
 }
 
@@ -15,7 +14,13 @@ int queue_is_empty(Queue *q) {
 }
 
 size_t queue_size(Queue *q) {
-    return q == NULL ? 0 : q->size;
+    if (q == NULL)
+        return 0;
+
+    size_t count = 0;
+    for (Node *node = q->head; node != NULL; node = node->next)
+        count++;
+    return count;
 }
 
 void queue_put_node(Queue *q, Node *node) {
@@ -25,7 +30,6 @@ void queue_put_node(Queue *q, Node *node) {
     else
         q->head = node;
     q->tail = node;
-    q->size++;
 }
 
 Node *queue_take_node(Queue *q) {
@@ -36,7 +40,6 @@ Node *queue_take_node(Queue *q) {
     q->head = node->next;
     if (q->head == NULL)
         q->tail = NULL;
-    q->size--;
     node->next = NULL;
     return node;
 }

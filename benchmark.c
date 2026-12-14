@@ -22,7 +22,7 @@ int is_sorted_and_valid(Queue *q, int expected) {
         last = cur;
         count++;
     }
-    return (last == q->tail && count == expected && (size_t) count == queue_size(q));
+    return last == q->tail && count == expected;
 }
 
 int measure_algorithm(Queue *base, int count, int is_hoare, double *out_ms) {

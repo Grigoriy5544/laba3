@@ -10,7 +10,6 @@ typedef struct Node {
 typedef struct {
     Node *head;
     Node *tail;
-    size_t size;
 } Queue;
 
 void queue_init(Queue *q);
