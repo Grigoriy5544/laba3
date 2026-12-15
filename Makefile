@@ -25,6 +25,3 @@ benchmark.o: benchmark.c benchmark.h file_io.h sort.h queue.h
 
 ui.o: ui.c ui.h benchmark.h file_io.h queue.h sort.h
 	$(CC) -c ui.c -o ui.o
-
-clean:
-	rm -f laba3 $(OBJS)

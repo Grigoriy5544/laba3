@@ -95,7 +95,6 @@ int partition(Queue *q, Queue *lower, int count) {
             continue;
         }
 
-        // Задерживаем левый узел, пока справа не найдётся пара для обмена.
         while (remaining > 0) {
             if (queue_is_empty(q))
                 refill(q, &left, remaining);
