@@ -77,8 +77,10 @@ int file_read_queue(char *path, Queue *q) {
 
 int write_row(FILE *fp, Queue *q, int count, int numbered) {
     for (int i = 0; i < count; i++) {
-        int value;
-        if (queue_transfer(q, q, &value) != 0)
+        if (queue_is_empty(q))
+            return -1;
+        int value = queue_dequeue(q);
+        if (queue_enqueue(q, value) != 0)
             return -1;
 
         if (numbered)

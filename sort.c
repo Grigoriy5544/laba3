@@ -7,163 +7,127 @@ int selection_sort(Queue *q) {
 
     Queue sorted = {0};
     while (!queue_is_empty(q)) {
-        Queue best = {0};
+        int min = queue_dequeue(q);
         Queue rest = {0};
-        int minimum;
-        queue_transfer(q, &best, &minimum);
-
-        Queue current = {0};
-        int value;
-        while (queue_transfer(q, &current, &value) == 0) {
-            if (value < minimum) {
-                queue_transfer(&best, &rest, NULL);
-                queue_transfer(&current, &best, NULL);
-                minimum = value;
-            } else {
-                queue_transfer(&current, &rest, NULL);
+        while (!queue_is_empty(q)) {
+            int val = queue_dequeue(q);
+            if (val < min) {
+                int previous = min;
+                min = val;
+                val = previous;
+            }
+            if (queue_enqueue(&rest, val) != 0) {
+                queue_clear(&rest);
+                queue_clear(&sorted);
+                return -1;
             }
         }
-        queue_transfer(&best, &sorted, NULL);
         *q = rest;
+        if (queue_enqueue(&sorted, min) != 0) {
+            queue_clear(&sorted);
+            return -1;
+        }
     }
     *q = sorted;
     return 0;
 }
 
-void reverse_into(Queue *src, Queue *dst, int count) {
-    if (count < 2) {
-        if (count == 1)
-            queue_transfer(src, dst, NULL);
-        return;
-    }
-
-    Queue first = {0};
-    int half = count / 2;
-    for (int i = 0; i < half; i++)
-        queue_transfer(src, &first, NULL);
-    reverse_into(src, dst, count - half);
-    reverse_into(&first, dst, half);
-}
-
-void refill(Queue *empty, Queue *other, int remaining) {
-    Queue keep = {0};
-    int half = remaining / 2;
-    for (int i = 0; i < half; i++)
-        queue_transfer(other, &keep, NULL);
-    reverse_into(other, empty, remaining - half);
-    *other = keep;
-}
-
-int partition(Queue *q, Queue *lower, int count) {
-    Queue left = {0};
-    Queue right = {0};
-    Queue upper = {0};
-    int pivot = 0;
-    int middle = (count - 1) / 2;
-
-    int i = 0;
-    while (i < count && !queue_is_empty(q)) {
-        if (i <= middle)
-            queue_transfer(q, &left, &pivot);
-        else
-            queue_transfer(q, &right, NULL);
-        i++;
-    }
-    if (i != count || !queue_is_empty(q)) {
-        while (!queue_is_empty(&right))
-            queue_transfer(&right, &left, NULL);
-        while (!queue_is_empty(q))
-            queue_transfer(q, &left, NULL);
-        *q = left;
+int reverse_queue(Queue *q) {
+    if (queue_is_empty(q))
+        return 0;
+    int value = queue_dequeue(q);
+    if (reverse_queue(q) != 0)
         return -1;
-    }
-    reverse_into(&right, q, count / 2);
+    return queue_enqueue(q, value);
+}
 
-    Queue a = {0};
-    Queue b = {0};
+int partition(Queue *q, Queue *upper, Queue *left, Queue *right, int count) {
+    int pivot = 0;
+    for (int i = 0; i < count; i++) {
+        if (queue_is_empty(q))
+            return -1;
+        int value = queue_dequeue(q);
+        if (i == (count - 1) / 2)
+            pivot = value;
+        if (queue_enqueue(left, value) != 0 || queue_enqueue(right, value) != 0)
+            return -1;
+    }
+    if (!queue_is_empty(q) || reverse_queue(right) != 0)
+        return -1;
+
+    // Обе очереди содержат весь ряд. После встречи остатки будут дубликатами.
+    // Освободившуюся q используем для левой части результата.
     int remaining = count;
     int left_count = 0;
-    int x = 0, y = 0;
     while (remaining > 0) {
-        if (queue_is_empty(&left))
-            refill(&left, q, remaining);
-        queue_transfer(&left, &a, &x);
+        if (queue_is_empty(left))
+            return -1;
+        int x = queue_dequeue(left);
         remaining--;
         if (x < pivot) {
-            queue_transfer(&a, lower, NULL);
+            if (queue_enqueue(q, x) != 0)
+                return -1;
             left_count++;
             continue;
         }
 
+        // Ищем справа пару для x, пока проходы не встретились.
+        int paired = 0;
         while (remaining > 0) {
-            if (queue_is_empty(q))
-                refill(q, &left, remaining);
-            queue_transfer(q, &b, &y);
+            if (queue_is_empty(right))
+                return -1;
+            int y = queue_dequeue(right);
             remaining--;
-            if (y <= pivot)
+            if (y <= pivot) {
+                if (queue_enqueue(q, y) != 0)
+                    return -1;
+                left_count++;
+                paired = 1;
                 break;
-            queue_transfer(&b, &upper, NULL);
+            }
+            if (queue_enqueue(upper, y) != 0)
+                return -1;
         }
 
-        if (!queue_is_empty(&b)) {
-            queue_transfer(&b, lower, NULL);
-            queue_transfer(&a, &upper, NULL);
+        if (!paired && x == pivot) {
+            if (queue_enqueue(q, x) != 0)
+                return -1;
             left_count++;
-        } else if (x == pivot) {
-            queue_transfer(&a, lower, NULL);
-            left_count++;
-        } else {
-            queue_transfer(&a, &upper, NULL);
-        }
-    }
-
-    reverse_into(&upper, q, count - left_count);
-    return left_count;
-}
-
-int quicksort_range(Queue *q, int count, Queue *sorted) {
-    Queue suffix = {0};
-    int suffix_count = 0;
-    while (count > 1) {
-        Queue left = {0};
-        int left_count = partition(q, &left, count);
-        if (left_count < 0)
+        } else if (queue_enqueue(upper, x) != 0) {
             return -1;
-        int right_count = count - left_count;
-
-        if (left_count <= right_count) {
-            quicksort_range(&left, left_count, sorted);
-            count = right_count;
-        } else {
-            Queue right_sorted = {0};
-            quicksort_range(q, right_count, &right_sorted);
-            reverse_into(&right_sorted, &suffix, right_count);
-            suffix_count += right_count;
-            *q = left;
-            count = left_count;
         }
     }
-    if (count == 1 && queue_transfer(q, sorted, NULL) != 0)
+    if (reverse_queue(upper) != 0)
         return -1;
-    reverse_into(&suffix, sorted, suffix_count);
-    return 0;
+    return left_count;
 }
 
 int quicksort_hoare(Queue *q, int count) {
     if (q == NULL || count < 0)
         return -1;
-    Queue sorted = {0};
     if (count == 0)
         return queue_is_empty(q) ? 0 : -1;
-    if (quicksort_range(q, count, &sorted) != 0)
-        return -1;
-    if (!queue_is_empty(q)) {
-        while (!queue_is_empty(q))
-            queue_transfer(q, &sorted, NULL);
-        *q = sorted;
+    if (count == 1)
+        return queue_is_empty(q) ? -1 : 0;
+
+    Queue left = {0}, right = {0}, upper = {0};
+    int cut = partition(q, &upper, &left, &right, count);
+    queue_clear(&left);
+    queue_clear(&right);
+
+    if (cut <= 0 || cut >= count || quicksort_hoare(q, cut) != 0 ||
+        quicksort_hoare(&upper, count - cut) != 0) {
+        queue_clear(&upper);
         return -1;
     }
-    *q = sorted;
+
+    while (!queue_is_empty(&upper)) {
+        int value = queue_dequeue(&upper);
+        if (queue_enqueue(q, value) != 0) {
+            queue_clear(&upper);
+            return -1;
+        }
+    }
     return 0;
 }
 

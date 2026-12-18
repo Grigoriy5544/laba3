@@ -82,9 +82,7 @@ int update_queue(Queue *q, int choice, int *count) {
     }
 
     if (choice == 3) {
-        int removed;
-        if (queue_dequeue(q, &removed) != 0)
-            return -1;
+        int removed = queue_dequeue(q);
         (*count)--;
         printf("С головы удалено: %d\n", removed);
         return print_queue_numbered(q, *count) == 0 ? 1 : -1;
@@ -110,12 +108,13 @@ int update_queue(Queue *q, int choice, int *count) {
         (*count)++;
     } else {
         for (int i = 0; i < *count; i++) {
-            if (i + 1 == position) {
-                if (queue_dequeue(q, NULL) != 0 || queue_enqueue(q, value) != 0)
-                    return -1;
-            } else if (queue_transfer(q, q, NULL) != 0) {
+            if (queue_is_empty(q))
                 return -1;
-            }
+            int current = queue_dequeue(q);
+            if (i + 1 == position)
+                current = value;
+            if (queue_enqueue(q, current) != 0)
+                return -1;
         }
     }
     return print_queue_numbered(q, *count) == 0 ? 1 : -1;
@@ -133,7 +132,7 @@ int sort_and_save(Queue *q, int count, int use_hoare) {
         return 1;
     }
 
-    int result = 1;
+    int result = -1;
     if (file_write_queue("row.txt", q, count) != 0)
         fputs("Не удалось записать файл row.txt.\n", stderr);
     else if ((use_hoare ? quicksort_hoare(q, count) : selection_sort(q)) != 0)
@@ -211,8 +210,7 @@ int run_menu(Queue *q, int count) {
 
 int ui_run(void) {
     while (1) {
-        Queue q;
-        queue_init(&q);
+        Queue q = {0};
 
         int count = 0;
         int result = read_sequence(&q, &count);

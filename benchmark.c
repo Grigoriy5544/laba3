@@ -62,9 +62,10 @@ int benchmark_run_all(void) {
     if (fputs("N,selection_sort_ms,hoare_quicksort_ms\n", csv) == EOF)
         result = -1;
 
-    int n;
-    while (result == 0 && queue_dequeue(&sizes, &n) == 0)
+    while (result == 0 && !queue_is_empty(&sizes)) {
+        int n = queue_dequeue(&sizes);
         result = run_test(csv, n);
+    }
     queue_clear(&sizes);
 
     if (fclose(csv) != 0 || result != 0)

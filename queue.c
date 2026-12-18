@@ -1,76 +1,44 @@
 #include "queue.h"
 #include <stdlib.h>
 
-typedef struct Node {
+typedef struct Elem {
     int value;
-    struct Node *next;
-} Node;
-
-void queue_init(Queue *q) {
-    if (q != NULL) {
-        q->head = NULL;
-        q->tail = NULL;
-    }
-}
+    struct Elem *next;
+} Elem;
 
 int queue_is_empty(Queue *q) {
-    return q == NULL || q->head == NULL;
+    return q == NULL || q->BegQ == NULL;
 }
 
 int queue_enqueue(Queue *q, int value) {
     if (q == NULL)
         return -1;
 
-    Node *node = calloc(1, sizeof(Node));
-    if (node == NULL)
+    Elem *p = calloc(1, sizeof(Elem));
+    if (p == NULL)
         return -1;
 
-    node->value = value;
-    node->next = NULL;
+    p->value = value;
+    p->next = NULL;
     if (queue_is_empty(q))
-        q->head = node;
+        q->BegQ = p;
     else
-        q->tail->next = node;
-    q->tail = node;
+        q->EndQ->next = p;
+    q->EndQ = p;
     return 0;
 }
 
-int queue_dequeue(Queue *q, int *out) {
-    if (queue_is_empty(q))
-        return -1;
-
-    Node *first = q->head;
-    if (out != NULL)
-        *out = first->value;
-    q->head = first->next;
-    if (q->head == NULL)
-        q->tail = NULL;
-    free(first);
-    return 0;
-}
-
-int queue_transfer(Queue *src, Queue *dst, int *out) {
-    if (queue_is_empty(src) || dst == NULL)
-        return -1;
-
-    Node *first = src->head;
-    src->head = first->next;
-    if (src->head == NULL)
-        src->tail = NULL;
-
-    first->next = NULL;
-    if (queue_is_empty(dst))
-        dst->head = first;
-    else
-        dst->tail->next = first;
-    dst->tail = first;
-
-    if (out != NULL)
-        *out = first->value;
-    return 0;
+int queue_dequeue(Queue *q) {
+    Elem *p = q->BegQ;
+    int value = p->value;
+    q->BegQ = p->next;
+    if (q->BegQ == NULL)
+        q->EndQ = NULL;
+    free(p);
+    return value;
 }
 
 void queue_clear(Queue *q) {
     while (!queue_is_empty(q))
-        queue_dequeue(q, NULL);
+        queue_dequeue(q);
 }
