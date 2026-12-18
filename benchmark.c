@@ -8,34 +8,40 @@ int run_test(FILE *csv, int n) {
     char path[64];
     snprintf(path, sizeof(path), "data/test_%d.txt", n);
 
-    Queue base = {0};
-    if (n <= 0 || file_read_queue(path, &base) != n) {
-        fprintf(stderr, "Проверьте файл %s и количество чисел в нём.\n", path);
-        queue_clear(&base);
-        return -1;
-    }
+    int repeats = 3;
+    if (n <= 100)
+        repeats = 100;
+    else if (n <= 1000)
+        repeats = 10;
 
-    Queue copy = {0};
-    if (file_read_queue(path, &copy) != n) {
+    double selection = 0;
+    double hoare = 0;
+    for (int i = 0; i < repeats; i++) {
+        Queue base = {0}, copy = {0};
+        if (n <= 0 || file_read_queue(path, &base) != n || file_read_queue(path, &copy) != n) {
+            fprintf(stderr, "Проверьте файл %s и количество чисел в нём.\n", path);
+            queue_clear(&base);
+            queue_clear(&copy);
+            return -1;
+        }
+
+        double a = get_time();
+        int selection_res = selection_sort(&base);
+        double b = get_time();
+        int hoare_res = quicksort_hoare(&copy, n);
+        double c = get_time();
+
+        queue_clear(&base);
         queue_clear(&copy);
-        queue_clear(&base);
-        return -1;
+        if (selection_res != 0 || hoare_res != 0)
+            return -1;
+
+        selection += b - a;
+        hoare += c - b;
     }
 
-    double a = get_time();
-    int selection_res = selection_sort(&base);
-    double b = get_time();
-    int hoare_res = quicksort_hoare(&copy, n);
-    double c = get_time();
-
-    queue_clear(&base);
-    queue_clear(&copy);
-    if (selection_res != 0 || hoare_res != 0)
-        return -1;
-
-    double selection = (b - a) * 1000;
-    double hoare = (c - b) * 1000;
-
+    selection = selection * 1000 / repeats;
+    hoare = hoare * 1000 / repeats;
     double speedup = hoare > 0 ? selection / hoare : 0;
     printf("%-10d | %-17.4f | %-10.4f | %.2fx\n", n, selection, hoare, speedup);
     if (fprintf(csv, "%d,%.6f,%.6f\n", n, selection, hoare) < 0)
@@ -57,6 +63,7 @@ int benchmark_run_all(void) {
         return -1;
     }
 
+    puts("Среднее время сортировки за несколько запусков");
     puts("N          | Прямой выбор (мс) | Хоара (мс) | Ускорение");
     int result = 0;
     if (fputs("N,selection_sort_ms,hoare_quicksort_ms\n", csv) == EOF)
