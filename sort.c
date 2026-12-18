@@ -55,8 +55,6 @@ int partition(Queue *q, Queue *upper, Queue *left, Queue *right, int count) {
     if (!queue_is_empty(q) || reverse_queue(right) != 0)
         return -1;
 
-    // Обе очереди содержат весь ряд. После встречи остатки будут дубликатами.
-    // Освободившуюся q используем для левой части результата.
     int remaining = count;
     int left_count = 0;
     while (remaining > 0) {
@@ -71,7 +69,6 @@ int partition(Queue *q, Queue *upper, Queue *left, Queue *right, int count) {
             continue;
         }
 
-        // Ищем справа пару для x, пока проходы не встретились.
         int paired = 0;
         while (remaining > 0) {
             if (queue_is_empty(right))
