@@ -4,15 +4,25 @@
 #include "sort.h"
 #include <stdio.h>
 
+#define PATH_SIZE 64
+#define SIZES_FILE "data/sizes.txt"
+#define CSV_FILE "benchmark_results.csv"
+
+#define SMALL_SIZE 100
+#define MEDIUM_SIZE 1000
+#define SMALL_REPEATS 100
+#define MEDIUM_REPEATS 10
+#define LARGE_REPEATS 3
+
 int run_test(FILE *csv, int n) {
-    char path[64];
+    char path[PATH_SIZE];
     snprintf(path, sizeof(path), "data/test_%d.txt", n);
 
-    int repeats = 3;
-    if (n <= 100)
-        repeats = 100;
-    else if (n <= 1000)
-        repeats = 10;
+    int repeats = LARGE_REPEATS;
+    if (n <= SMALL_SIZE)
+        repeats = SMALL_REPEATS;
+    else if (n <= MEDIUM_SIZE)
+        repeats = MEDIUM_REPEATS;
 
     double selection = 0;
     double hoare = 0;
@@ -51,14 +61,14 @@ int run_test(FILE *csv, int n) {
 
 int benchmark_run_all(void) {
     Queue sizes = {0};
-    if (file_read_queue("data/sizes.txt", &sizes) < 0) {
-        fputs("Не удалось прочитать data/sizes.txt.\n", stderr);
+    if (file_read_queue(SIZES_FILE, &sizes) < 0) {
+        fprintf(stderr, "Не удалось прочитать %s.\n", SIZES_FILE);
         return -1;
     }
 
-    FILE *csv = fopen("benchmark_results.csv", "w");
+    FILE *csv = fopen(CSV_FILE, "w");
     if (csv == NULL) {
-        perror("benchmark_results.csv");
+        perror(CSV_FILE);
         queue_clear(&sizes);
         return -1;
     }
@@ -77,6 +87,6 @@ int benchmark_run_all(void) {
 
     if (fclose(csv) != 0 || result != 0)
         return -1;
-    puts("Замеры сохранены в benchmark_results.csv.");
+    printf("Замеры сохранены в %s.\n", CSV_FILE);
     return 0;
 }

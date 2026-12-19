@@ -3,7 +3,6 @@
 #include <ctype.h>
 #include <errno.h>
 #include <limits.h>
-#include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -117,24 +116,6 @@ int file_write_queue(char *path, Queue *q, int count) {
     if (fclose(fp) != 0)
         return -1;
     return status;
-}
-
-char *file_make_sorted_path(char *path) {
-    if (path == NULL || *path == '\0')
-        return NULL;
-
-    char suffix[] = ".sorted";
-    size_t len = strlen(path);
-    if (len > SIZE_MAX - sizeof suffix)
-        return NULL;
-
-    char *sorted_path = calloc(len + sizeof suffix, sizeof(char));
-    if (sorted_path == NULL)
-        return NULL;
-
-    strcpy(sorted_path, path);
-    strcat(sorted_path, suffix);
-    return sorted_path;
 }
 
 int file_handle_cli_view(char *path) {
