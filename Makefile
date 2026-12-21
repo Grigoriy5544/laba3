@@ -1,6 +1,8 @@
 CC = clang
 OBJS = main.o queue.o sort.o file_io.o benchmark.o ui.o
 
+.PHONY: all
+
 all: laba3
 
 laba3: $(OBJS)
