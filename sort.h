@@ -3,7 +3,6 @@
 #include "queue.h"
 
 int selection_sort(Queue *q);
-int quicksort_hoare(Queue *q, int count);
-double get_time(void);
+int quicksort_hoare(Queue *q);
 
 #endif

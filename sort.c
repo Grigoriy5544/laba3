@@ -1,5 +1,5 @@
 #include "sort.h"
-#include <time.h>
+#include <stddef.h>
 
 int selection_sort(Queue *q) {
     if (q == NULL)
@@ -41,83 +41,101 @@ int reverse_queue(Queue *q) {
     return queue_enqueue(q, value);
 }
 
-int partition(Queue *q, Queue *upper, Queue *left, Queue *right, int count) {
-    int pivot = 0;
-    for (int i = 0; i < count; i++) {
-        if (queue_is_empty(q))
-            return -1;
+int split_queue(Queue *q, Queue *right, int *pivot) {
+    Queue left = {0};
+    int odd = 1;
+    while (!queue_is_empty(q)) {
         int value = queue_dequeue(q);
-        if (i == (count - 1) / 2)
-            pivot = value;
-        if (queue_enqueue(left, value) != 0 || queue_enqueue(right, value) != 0)
+        if (queue_enqueue(right, value) != 0) {
+            queue_clear(&left);
             return -1;
-    }
-    if (!queue_is_empty(q) || reverse_queue(right) != 0)
-        return -1;
+        }
 
-    int remaining = count;
-    int left_count = 0;
-    while (remaining > 0) {
-        if (queue_is_empty(left))
-            return -1;
-        int x = queue_dequeue(left);
-        remaining--;
-        if (x < pivot) {
-            if (queue_enqueue(q, x) != 0)
+        if (odd) {
+            int middle = queue_dequeue(right);
+            if (pivot != NULL)
+                *pivot = middle;
+            if (queue_enqueue(&left, middle) != 0) {
+                queue_clear(&left);
                 return -1;
-            left_count++;
+            }
+        }
+        odd = !odd;
+    }
+    *q = left;
+    return reverse_queue(right);
+}
+
+int scan_value(Queue *side, Queue *other, int *value) {
+    if (queue_is_empty(side)) {
+        if (queue_is_empty(other))
+            return 0;
+        if (split_queue(other, side, NULL) != 0)
+            return -1;
+        if (queue_is_empty(side))
+            side = other;
+    }
+    *value = queue_dequeue(side);
+    return 1;
+}
+
+int partition(Queue *left, Queue *right, Queue *lower, Queue *upper, int pivot) {
+    int x, y, status;
+    while ((status = scan_value(left, right, &x)) == 1) {
+        if (x < pivot) {
+            if (queue_enqueue(lower, x) != 0)
+                return -1;
             continue;
         }
 
-        int paired = 0;
-        while (remaining > 0) {
-            if (queue_is_empty(right))
-                return -1;
-            int y = queue_dequeue(right);
-            remaining--;
+        while ((status = scan_value(right, left, &y)) == 1) {
             if (y <= pivot) {
-                if (queue_enqueue(q, y) != 0)
+                if (queue_enqueue(lower, y) != 0)
                     return -1;
-                left_count++;
-                paired = 1;
                 break;
             }
             if (queue_enqueue(upper, y) != 0)
                 return -1;
         }
+        if (status < 0)
+            return -1;
 
-        if (!paired && x == pivot) {
-            if (queue_enqueue(q, x) != 0)
+        if (status == 0 && x == pivot) {
+            if (queue_enqueue(lower, x) != 0)
                 return -1;
-            left_count++;
         } else if (queue_enqueue(upper, x) != 0) {
             return -1;
         }
     }
-    if (reverse_queue(upper) != 0)
+    if (status < 0)
         return -1;
-    return left_count;
+    return reverse_queue(upper);
 }
 
-int quicksort_hoare(Queue *q, int count) {
-    if (q == NULL || count < 0)
+int quicksort_hoare(Queue *q) {
+    if (q == NULL)
         return -1;
-    if (count == 0)
-        return queue_is_empty(q) ? 0 : -1;
-    if (count == 1)
-        return queue_is_empty(q) ? -1 : 0;
+    if (queue_is_empty(q))
+        return 0;
 
-    Queue left = {0}, right = {0}, upper = {0};
-    int cut = partition(q, &upper, &left, &right, count);
-    queue_clear(&left);
-    queue_clear(&right);
+    Queue right = {0}, lower = {0}, upper = {0};
+    int pivot = 0;
+    if (split_queue(q, &right, &pivot) != 0) {
+        queue_clear(&right);
+        return -1;
+    }
+    if (queue_is_empty(&right))
+        return 0;
 
-    if (cut <= 0 || cut >= count || quicksort_hoare(q, cut) != 0 ||
-        quicksort_hoare(&upper, count - cut) != 0) {
+    if (partition(q, &right, &lower, &upper, pivot) != 0 ||
+        quicksort_hoare(&lower) != 0 || quicksort_hoare(&upper) != 0) {
+        queue_clear(&right);
+        queue_clear(&lower);
         queue_clear(&upper);
         return -1;
     }
 
+    *q = lower;
     while (!queue_is_empty(&upper)) {
         int value = queue_dequeue(&upper);
         if (queue_enqueue(q, value) != 0) {
@@ -126,8 +144,4 @@ int quicksort_hoare(Queue *q, int count) {
         }
     }
     return 0;
-}
-
-double get_time(void) {
-    return (double) clock() / CLOCKS_PER_SEC;
 }

@@ -3,6 +3,7 @@
 #include "queue.h"
 #include "sort.h"
 #include <stdio.h>
+#include <time.h>
 
 #define PATH_SIZE 64
 #define SIZES_FILE "data/sizes.txt"
@@ -13,6 +14,10 @@
 #define SMALL_REPEATS 100
 #define MEDIUM_REPEATS 10
 #define LARGE_REPEATS 3
+
+double get_time(void) {
+    return (double) clock() / CLOCKS_PER_SEC;
+}
 
 int run_test(FILE *csv, int n) {
     char path[PATH_SIZE];
@@ -38,7 +43,7 @@ int run_test(FILE *csv, int n) {
         double a = get_time();
         int selection_res = selection_sort(&base);
         double b = get_time();
-        int hoare_res = quicksort_hoare(&copy, n);
+        int hoare_res = quicksort_hoare(&copy);
         double c = get_time();
 
         queue_clear(&base);

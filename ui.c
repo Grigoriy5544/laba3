@@ -143,7 +143,7 @@ int sort_and_save(Queue *q, int count, int use_hoare) {
     int result = -1;
     if (file_write_queue(ROW_FILE, q, count) != 0)
         fprintf(stderr, "Не удалось записать файл %s.\n", ROW_FILE);
-    else if ((use_hoare ? quicksort_hoare(q, count) : selection_sort(q)) != 0)
+    else if ((use_hoare ? quicksort_hoare(q) : selection_sort(q)) != 0)
         fputs("Не удалось отсортировать очередь.\n", stderr);
     else if (file_write_queue(SORTED_FILE, q, count) != 0)
         fprintf(stderr, "Не удалось записать файл %s.\n", SORTED_FILE);

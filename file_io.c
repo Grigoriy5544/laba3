@@ -127,7 +127,7 @@ int file_handle_cli_view(char *path) {
     printf("Предыдущий введенный ряд (%s):\n", path);
     int result = print_queue_inline(&q, count);
     if (result == 0)
-        result = quicksort_hoare(&q, count);
+        result = quicksort_hoare(&q);
     if (result == 0) {
         puts("\nОтсортированный ряд:");
         result = print_queue_inline(&q, count);
