@@ -33,8 +33,8 @@ int run_test(FILE *csv, int n) {
     double hoare = 0;
     for (int i = 0; i < repeats; i++) {
         Queue base = {0}, copy = {0};
-        if (n <= 0 || file_read_queue(path, &base) != n || file_read_queue(path, &copy) != n) {
-            fprintf(stderr, "Проверьте файл %s и количество чисел в нём.\n", path);
+        if (n <= 0 || file_read_queue(path, &base) != 0 || file_read_queue(path, &copy) != 0) {
+            fprintf(stderr, "Проверьте размер в списке тестов и содержимое файла %s.\n", path);
             queue_clear(&base);
             queue_clear(&copy);
             return -1;
@@ -66,7 +66,7 @@ int run_test(FILE *csv, int n) {
 
 int benchmark_run_all(void) {
     Queue sizes = {0};
-    if (file_read_queue(SIZES_FILE, &sizes) < 0) {
+    if (file_read_queue(SIZES_FILE, &sizes) != 0) {
         fprintf(stderr, "Не удалось прочитать %s.\n", SIZES_FILE);
         return -1;
     }
