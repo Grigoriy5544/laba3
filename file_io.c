@@ -7,47 +7,33 @@
 #include <stdlib.h>
 #include <string.h>
 
-#define INITIAL_CAPACITY 64
-#define NUMBER_SPACE sizeof("-2147483648 ")
-
-int parse_number(char *text, char **end, int *value) {
-    errno = 0;
-    long long parsed = strtoll(text, end, 10);
-    if (*end == text || errno == ERANGE || parsed < INT_MIN || parsed > INT_MAX)
-        return 0;
-    *value = (int) parsed;
-    return 1;
-}
-
-int parse_single_number(char *line, int *value) {
+char *parse_number(char *text, int *value) {
     char *end;
-    if (!parse_number(line, &end, value))
-        return 0;
+    errno = 0;
+    long long number = strtoll(text, &end, 10);
+    if (end == text || errno == ERANGE || number < INT_MIN || number > INT_MAX)
+        return NULL;
+    if (*end != '\0' && !isspace((unsigned char) *end))
+        return NULL;
 
+    *value = (int) number;
     while (isspace((unsigned char) *end))
         end++;
-    return *end == '\0';
+    return end;
 }
 
 int parse_sequence(char *line, Queue *q) {
+    while (isspace((unsigned char) *line))
+        line++;
+
     while (*line != '\0') {
-        if (isspace((unsigned char) *line)) {
-            line++;
-            continue;
-        }
-
-        char *end;
         int value;
-        if (!parse_number(line, &end, &value) ||
-            (*end != '\0' && !isspace((unsigned char) *end))) {
+        line = parse_number(line, &value);
+        if (line == NULL)
             return 1;
-        }
-
         if (queue_enqueue(q, value) != 0)
             return -1;
-        line = end;
     }
-
     return 0;
 }
 
@@ -62,7 +48,7 @@ int file_read_queue(char *path, Queue *q) {
     Queue tmp = {0};
     char *line = NULL;
     size_t capacity = 0;
-    ssize_t length;
+    long length;
     int status = 0;
 
     while ((length = getline(&line, &capacity, fp)) >= 0) {
@@ -74,7 +60,8 @@ int file_read_queue(char *path, Queue *q) {
     free(line);
     if (!feof(fp) || ferror(fp) || queue_is_empty(&tmp))
         status = -1;
-    fclose(fp);
+    if (fclose(fp) != 0)
+        status = -1;
 
     if (status != 0) {
         queue_clear(&tmp);
@@ -87,21 +74,15 @@ int file_read_queue(char *path, Queue *q) {
 
 char *queue_to_string(Queue *q) {
     Queue tmp = {0};
-    size_t capacity = INITIAL_CAPACITY;
+    size_t number_space = sizeof(int) * CHAR_BIT + 3;
+    size_t capacity = 2 * number_space;
     size_t length = 0;
     char *text = calloc(capacity, sizeof(char));
     if (text == NULL)
         return NULL;
 
     while (!queue_is_empty(q)) {
-        int value = queue_dequeue(q);
-        if (queue_enqueue(&tmp, value) != 0) {
-            queue_clear(&tmp);
-            free(text);
-            return NULL;
-        }
-
-        if (capacity - length < NUMBER_SPACE) {
+        if (capacity - length < number_space) {
             char *larger = NULL;
             if (capacity <= SIZE_MAX / 2)
                 larger = realloc(text, capacity * 2);
@@ -114,15 +95,17 @@ char *queue_to_string(Queue *q) {
             capacity *= 2;
         }
 
+        int value = queue_dequeue(q);
         char separator = queue_is_empty(q) ? '\n' : ' ';
-        int written = snprintf(text + length, capacity - length, "%d%c", value, separator);
-        if (written < 0 || (size_t) written >= capacity - length) {
+        int written = snprintf(text + length, number_space, "%d%c", value, separator);
+        if (written < 0 || queue_enqueue(&tmp, value) != 0) {
             queue_clear(&tmp);
             free(text);
             return NULL;
         }
         length += (size_t) written;
     }
+
     *q = tmp;
     return text;
 }
