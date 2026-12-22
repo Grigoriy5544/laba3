@@ -1,11 +1,14 @@
 #include "file_io.h"
-#include "sort.h"
 #include <ctype.h>
 #include <errno.h>
 #include <limits.h>
+#include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+
+#define INITIAL_CAPACITY 64
+#define NUMBER_SPACE sizeof("-2147483648 ")
 
 int parse_number(char *text, char **end, int *value) {
     errno = 0;
@@ -14,6 +17,16 @@ int parse_number(char *text, char **end, int *value) {
         return 0;
     *value = (int) parsed;
     return 1;
+}
+
+int parse_single_number(char *line, int *value) {
+    char *end;
+    if (!parse_number(line, &end, value))
+        return 0;
+
+    while (isspace((unsigned char) *end))
+        end++;
+    return *end == '\0';
 }
 
 int parse_sequence(char *line, Queue *q) {
@@ -72,54 +85,55 @@ int file_read_queue(char *path, Queue *q) {
     return 0;
 }
 
-int write_row(FILE *fp, Queue *q) {
+char *queue_to_string(Queue *q) {
     Queue tmp = {0};
+    size_t capacity = INITIAL_CAPACITY;
+    size_t length = 0;
+    char *text = calloc(capacity, sizeof(char));
+    if (text == NULL)
+        return NULL;
+
     while (!queue_is_empty(q)) {
         int value = queue_dequeue(q);
         if (queue_enqueue(&tmp, value) != 0) {
             queue_clear(&tmp);
-            return -1;
+            free(text);
+            return NULL;
         }
-        fprintf(fp, "%d", value);
-        if (!queue_is_empty(q))
-            fputc(' ', fp);
+
+        if (capacity - length < NUMBER_SPACE) {
+            char *larger = NULL;
+            if (capacity <= SIZE_MAX / 2)
+                larger = realloc(text, capacity * 2);
+            if (larger == NULL) {
+                queue_clear(&tmp);
+                free(text);
+                return NULL;
+            }
+            text = larger;
+            capacity *= 2;
+        }
+
+        char separator = queue_is_empty(q) ? '\n' : ' ';
+        int written = snprintf(text + length, capacity - length, "%d%c", value, separator);
+        if (written < 0 || (size_t) written >= capacity - length) {
+            queue_clear(&tmp);
+            free(text);
+            return NULL;
+        }
+        length += (size_t) written;
     }
     *q = tmp;
-    fputc('\n', fp);
-    return ferror(fp) ? -1 : 0;
+    return text;
 }
 
-int print_queue_inline(Queue *q) {
-    return write_row(stdout, q);
-}
-
-int file_write_queue(char *path, Queue *q) {
-    if (path == NULL || q == NULL)
-        return -1;
-
+int file_write_row(char *path, char *row) {
     FILE *fp = fopen(path, "w");
     if (fp == NULL)
         return -1;
 
-    int status = write_row(fp, q);
-    if (fclose(fp) != 0)
+    int result = fputs(row, fp);
+    if (fclose(fp) != 0 || result == EOF)
         return -1;
-    return status;
-}
-
-int file_handle_cli_view(char *path) {
-    Queue q = {0};
-    if (file_read_queue(path, &q) != 0)
-        return -1;
-
-    printf("Предыдущий введенный ряд (%s):\n", path);
-    int result = print_queue_inline(&q);
-    if (result == 0)
-        result = quicksort_hoare(&q);
-    if (result == 0) {
-        puts("\nОтсортированный ряд:");
-        result = print_queue_inline(&q);
-    }
-    queue_clear(&q);
-    return result;
+    return 0;
 }
