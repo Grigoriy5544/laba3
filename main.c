@@ -50,8 +50,8 @@ int main(int argc, char *argv[]) {
 
     enum { INPUT_ROW, INPUT_MENU, INPUT_VALUE, INPUT_REPEAT } step = INPUT_ROW;
     char *line = NULL;
+    unsigned int capacity = 0;
     char *row = NULL;
-    size_t capacity = 0;
     int error = 0;
 
     while (1) {
@@ -59,7 +59,7 @@ int main(int argc, char *argv[]) {
             case INPUT_ROW:
                 printf("Введите целые числа через пробел: ");
                 break;
-            case INPUT_MENU:
+                case INPUT_MENU:
                 printf("Выберите действие: ");
                 break;
             case INPUT_VALUE:
@@ -71,15 +71,30 @@ int main(int argc, char *argv[]) {
         }
         fflush(stdout);
 
-        long length = getline(&line, &capacity, stdin);
-        if (length < 0) {
-            if (ferror(stdin) || !feof(stdin)) {
-                fputs("Не удалось прочитать строку.\n", stderr);
-                error = 1;
+        unsigned int length = 0;
+        int ch;
+        while ((ch = getchar()) != EOF) {
+            if (length + 1 >= capacity) {
+                char *larger = grow_buffer(line, &capacity);
+                if (larger == NULL) {
+                    error = 1;
+                    break;
+                }
+                line = larger;
             }
+            line[length++] = (char) ch;
+            if (ch == '\n')
+                break;
+        }
+        if (error || ferror(stdin)) {
+            fputs("Не удалось прочитать строку.\n", stderr);
+            error = 1;
             break;
         }
-        if (memchr(line, '\0', (size_t) length) != NULL) {
+        if (length == 0)
+            break;
+        line[length] = '\0';
+        if (memchr(line, '\0', length) != NULL) {
             puts("Недопустимый символ во вводе.");
             continue;
         }

@@ -2,10 +2,21 @@
 #include <ctype.h>
 #include <errno.h>
 #include <limits.h>
-#include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
-#include <string.h>
+
+#define INITIAL_CAPACITY 64
+
+char *grow_buffer(char *text, unsigned int *capacity) {
+    if (*capacity > UINT_MAX / 2)
+        return NULL;
+
+    unsigned int next = *capacity == 0 ? INITIAL_CAPACITY : *capacity * 2;
+    char *larger = realloc(text, next);
+    if (larger != NULL)
+        *capacity = next;
+    return larger;
+}
 
 char *parse_number(char *text, int *value) {
     char *end;
@@ -47,18 +58,38 @@ int file_read_queue(char *path, Queue *q) {
 
     Queue tmp = {0};
     char *line = NULL;
-    size_t capacity = 0;
-    long length;
+    unsigned int capacity = 0;
+    unsigned int length = 0;
     int status = 0;
-
-    while ((length = getline(&line, &capacity, fp)) >= 0) {
-        if (memchr(line, '\0', (size_t) length) || parse_sequence(line, &tmp) != 0) {
+    int ch;
+    while ((ch = fgetc(fp)) != EOF) {
+        if (ch == '\0') {
             status = -1;
             break;
         }
+        if (length + 1 >= capacity) {
+            char *larger = grow_buffer(line, &capacity);
+            if (larger == NULL) {
+                status = -1;
+                break;
+            }
+            line = larger;
+        }
+        line[length++] = (char) ch;
+        if (ch == '\n') {
+            line[length] = '\0';
+            status = parse_sequence(line, &tmp);
+            if (status != 0)
+                break;
+            length = 0;
+        }
+    }
+    if (status == 0 && length > 0) {
+        line[length] = '\0';
+        status = parse_sequence(line, &tmp);
     }
     free(line);
-    if (!feof(fp) || ferror(fp) || queue_is_empty(&tmp))
+    if (ferror(fp) || queue_is_empty(&tmp))
         status = -1;
     if (fclose(fp) != 0)
         status = -1;
@@ -74,40 +105,36 @@ int file_read_queue(char *path, Queue *q) {
 
 char *queue_to_string(Queue *q) {
     Queue tmp = {0};
-    size_t number_space = sizeof(int) * CHAR_BIT + 3;
-    size_t capacity = 2 * number_space;
-    size_t length = 0;
-    char *text = calloc(capacity, sizeof(char));
-    if (text == NULL)
+    unsigned int number_space = sizeof(int) * CHAR_BIT + 3;
+    unsigned int capacity = 2 * number_space;
+    unsigned int length = 0;
+    char *row = calloc(capacity, sizeof(char));
+    if (row == NULL)
         return NULL;
 
     while (!queue_is_empty(q)) {
         if (capacity - length < number_space) {
-            char *larger = NULL;
-            if (capacity <= SIZE_MAX / 2)
-                larger = realloc(text, capacity * 2);
+            char *larger = grow_buffer(row, &capacity);
             if (larger == NULL) {
                 queue_clear(&tmp);
-                free(text);
+                free(row);
                 return NULL;
             }
-            text = larger;
-            capacity *= 2;
+            row = larger;
         }
-
         int value = queue_dequeue(q);
         char separator = queue_is_empty(q) ? '\n' : ' ';
-        int written = snprintf(text + length, number_space, "%d%c", value, separator);
+        int written = snprintf(row + length, number_space, "%d%c", value, separator);
         if (written < 0 || queue_enqueue(&tmp, value) != 0) {
             queue_clear(&tmp);
-            free(text);
+            free(row);
             return NULL;
         }
-        length += (size_t) written;
+        length += (unsigned int) written;
     }
 
     *q = tmp;
-    return text;
+    return row;
 }
 
 int file_write_row(char *path, char *row) {
