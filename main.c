@@ -1,4 +1,3 @@
-#include <limits.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -15,100 +14,6 @@ enum {
     MENU_EXIT = 0, MENU_SHOW, MENU_ADD, MENU_DELETE,
     MENU_SELECTION, MENU_HOARE, MENU_BENCHMARK
 };
-
-void print_menu(void) {
-    puts("\nМеню:");
-    printf("%d. Показать очередь\n", MENU_SHOW);
-    printf("%d. Добавить в хвост\n", MENU_ADD);
-    printf("%d. Удалить из головы\n", MENU_DELETE);
-    printf("%d. Сортировать прямым выбором и сохранить\n", MENU_SELECTION);
-    printf("%d. Сортировать методом Хоара и сохранить\n", MENU_HOARE);
-    printf("%d. Сравнить время сортировок на тестовых файлах\n", MENU_BENCHMARK);
-    printf("%d. Завершить сеанс\n", MENU_EXIT);
-}
-
-char *read_line(char *prompt) {
-    char *line = NULL;
-    size_t capacity = 0;
-    while (1) {
-        printf("%s", prompt);
-        fflush(stdout);
-        long length = getline(&line, &capacity, stdin);
-        if (length < 0) {
-            free(line);
-            return NULL;
-        }
-        if (memchr(line, '\0', (size_t) length) == NULL)
-            return line;
-        puts("Недопустимый символ во вводе.");
-    }
-}
-
-int input_error(void) {
-    if (feof(stdin) && !ferror(stdin))
-        return 0;
-    fputs("Не удалось прочитать строку.\n", stderr);
-    return -1;
-}
-
-int read_number(char *prompt, int min, int max, int *value) {
-    char *line;
-    while ((line = read_line(prompt)) != NULL) {
-        char *end = parse_number(line, value);
-        int valid = end != NULL && *end == '\0';
-        free(line);
-        if (!valid)
-            puts("Введите одно целое число в диапазоне int.");
-        else if (*value < min || *value > max)
-            printf("Введите целое число от %d до %d.\n", min, max);
-        else
-            return 1;
-    }
-    return input_error();
-}
-
-int read_sequence(Queue *q) {
-    char *line;
-    while ((line = read_line("Введите целые числа через пробел: ")) != NULL) {
-        int result = parse_sequence(line, q);
-        free(line);
-        if (result == 0 && !queue_is_empty(q))
-            return 1;
-
-        queue_clear(q);
-        if (result < 0) {
-            fputs("Не удалось добавить число в очередь.\n", stderr);
-            return -1;
-        }
-        puts("Некорректный ряд. Введите целые числа через пробел.");
-    }
-    return input_error();
-}
-
-char *sort_and_save(Queue *q, int choice, char *original) {
-    if (file_write_row(ROW_FILE, original) != 0) {
-        fprintf(stderr, "Не удалось записать файл %s.\n", ROW_FILE);
-        return NULL;
-    }
-
-    int result = choice == MENU_HOARE ? quicksort_hoare(q) : selection_sort(q);
-    if (result != 0) {
-        fputs("Не удалось отсортировать ряд.\n", stderr);
-        return NULL;
-    }
-
-    char *sorted = queue_to_string(q);
-    if (sorted == NULL) {
-        fputs("Не удалось подготовить результат.\n", stderr);
-        return NULL;
-    }
-    if (file_write_row(SORTED_FILE, sorted) != 0) {
-        fprintf(stderr, "Не удалось записать файл %s.\n", SORTED_FILE);
-        free(sorted);
-        return NULL;
-    }
-    return sorted;
-}
 
 int main(int argc, char *argv[]) {
     Queue q = {0};
@@ -143,80 +48,174 @@ int main(int argc, char *argv[]) {
         return 1;
     }
 
-    int repeat = 1;
-    while (repeat) {
-        int status = read_sequence(&q);
+    enum { INPUT_ROW, INPUT_MENU, INPUT_VALUE, INPUT_REPEAT } step = INPUT_ROW;
+    char *line = NULL;
+    char *row = NULL;
+    size_t capacity = 0;
+    int error = 0;
+
+    while (1) {
+        switch (step) {
+            case INPUT_ROW:
+                printf("Введите целые числа через пробел: ");
+                break;
+            case INPUT_MENU:
+                printf("Выберите действие: ");
+                break;
+            case INPUT_VALUE:
+                printf("Значение элемента: ");
+                break;
+            case INPUT_REPEAT:
+                printf("Повторить работу? (1 — да, 0 — нет): ");
+                break;
+        }
+        fflush(stdout);
+
+        long length = getline(&line, &capacity, stdin);
+        if (length < 0) {
+            if (ferror(stdin) || !feof(stdin)) {
+                fputs("Не удалось прочитать строку.\n", stderr);
+                error = 1;
+            }
+            break;
+        }
+        if (memchr(line, '\0', (size_t) length) != NULL) {
+            puts("Недопустимый символ во вводе.");
+            continue;
+        }
+
         int choice = MENU_SHOW;
-        char *row = NULL;
-        char *sorted = NULL;
-
-        while (status == 1 && sorted == NULL) {
-            if (row == NULL || choice == MENU_ADD || choice == MENU_DELETE) {
-                free(row);
-                row = queue_to_string(&q);
-            }
-            if (row == NULL) {
-                fputs("Не удалось подготовить ряд.\n", stderr);
-                status = -1;
+        int changed = 0;
+        if (step == INPUT_ROW) {
+            int result = parse_sequence(line, &q);
+            if (result < 0) {
+                fputs("Не удалось добавить число в очередь.\n", stderr);
+                error = 1;
                 break;
             }
-
-            if (choice != MENU_BENCHMARK) {
-                if (queue_is_empty(&q))
-                    puts("Очередь пуста.");
-                else
-                    printf("Ряд:\n%s", row);
+            if (result != 0 || queue_is_empty(&q)) {
+                queue_clear(&q);
+                puts("Некорректный ряд. Введите целые числа через пробел.");
+                continue;
             }
-
-            print_menu();
-            status = read_number("Выберите действие: ", MENU_EXIT, MENU_BENCHMARK, &choice);
-            if (status != 1 || choice == MENU_EXIT)
-                break;
-
-            switch (choice) {
-                case MENU_SHOW:
+            changed = 1;
+        } else {
+            int number;
+            char *end = parse_number(line, &number);
+            if (end == NULL || *end != '\0') {
+                puts("Введите одно целое число в диапазоне int.");
+                continue;
+            }
+            if (step == INPUT_REPEAT) {
+                if (number == 0)
                     break;
-                case MENU_ADD: {
-                    int value;
-                    status = read_number("Значение элемента: ", INT_MIN, INT_MAX, &value);
-                    if (status == 1 && queue_enqueue(&q, value) != 0)
-                        fputs("Не удалось добавить элемент.\n", stderr);
+                if (number == 1)
+                    step = INPUT_ROW;
+                else
+                    puts("Введите целое число от 0 до 1.");
+                continue;
+            }
+            if (step == INPUT_VALUE) {
+                if (queue_enqueue(&q, number) != 0)
+                    fputs("Не удалось добавить элемент.\n", stderr);
+                else
+                    changed = 1;
+            } else {
+                choice = number;
+            }
+        }
+
+        switch (choice) {
+            case MENU_EXIT:
+                step = INPUT_REPEAT;
+                break;
+            case MENU_SHOW:
+                break;
+            case MENU_ADD:
+                step = INPUT_VALUE;
+                continue;
+            case MENU_DELETE:
+                if (!queue_is_empty(&q)) {
+                    printf("С головы удалено: %d\n", queue_dequeue(&q));
+                    changed = 1;
+                }
+                break;
+            case MENU_SELECTION:
+            case MENU_HOARE: {
+                if (queue_is_empty(&q))
+                    break;
+                if (file_write_row(ROW_FILE, row) != 0) {
+                    fprintf(stderr, "Не удалось записать файл %s.\n", ROW_FILE);
+                    error = 1;
                     break;
                 }
-                case MENU_DELETE:
-                    if (!queue_is_empty(&q))
-                        printf("С головы удалено: %d\n", queue_dequeue(&q));
+                int result = choice == MENU_HOARE ? quicksort_hoare(&q) : selection_sort(&q);
+                if (result != 0) {
+                    fputs("Не удалось отсортировать ряд.\n", stderr);
+                    error = 1;
                     break;
-                case MENU_BENCHMARK:
-                    if (benchmark_run_all() == 0)
-                        printf("Замеры сохранены в %s.\n", CSV_FILE);
-                    else
-                        fputs("Не удалось завершить сравнение сортировок.\n", stderr);
-                    break;
-                case MENU_SELECTION:
-                case MENU_HOARE:
-                    if (queue_is_empty(&q))
-                        break;
-                    sorted = sort_and_save(&q, choice, row);
-                    if (sorted == NULL)
-                        status = -1;
-                    break;
+                }
+                changed = 1;
+                step = INPUT_REPEAT;
+                break;
+            }
+            case MENU_BENCHMARK:
+                if (benchmark_run_all() == 0)
+                    printf("Замеры сохранены в %s.\n", CSV_FILE);
+                else
+                    fputs("Не удалось завершить сравнение сортировок.\n", stderr);
+                break;
+            default:
+                printf("Введите целое число от %d до %d.\n", MENU_EXIT, MENU_BENCHMARK);
+                continue;
+        }
+
+        if (error)
+            break;
+        if (changed) {
+            free(row);
+            row = queue_to_string(&q);
+            if (row == NULL) {
+                fputs("Не удалось подготовить ряд.\n", stderr);
+                error = 1;
+                break;
             }
         }
-
-        free(row);
-        queue_clear(&q);
-        if (status != 1)
-            return status < 0;
-        if (sorted != NULL) {
-            printf("Отсортированный ряд:\n%s", sorted);
-            printf("Исходный ряд сохранён в %s, результат — в %s.\n", ROW_FILE, SORTED_FILE);
-            free(sorted);
+        if (step == INPUT_REPEAT) {
+            if (choice != MENU_EXIT) {
+                if (file_write_row(SORTED_FILE, row) != 0) {
+                    fprintf(stderr, "Не удалось записать файл %s.\n", SORTED_FILE);
+                    error = 1;
+                    break;
+                }
+                printf("Отсортированный ряд:\n%s", row);
+                printf("Исходный ряд сохранён в %s, результат — в %s.\n", ROW_FILE, SORTED_FILE);
+            }
+            queue_clear(&q);
+            free(row);
+            row = NULL;
+            continue;
+        }
+        if (choice != MENU_BENCHMARK) {
+            if (queue_is_empty(&q))
+                puts("Очередь пуста.");
+            else
+                printf("Ряд:\n%s", row);
         }
 
-        status = read_number("Повторить работу? (1 — да, 0 — нет): ", 0, 1, &repeat);
-        if (status != 1)
-            return status < 0;
+        puts("\nМеню:");
+        printf("%d. Показать очередь\n", MENU_SHOW);
+        printf("%d. Добавить в хвост\n", MENU_ADD);
+        printf("%d. Удалить из головы\n", MENU_DELETE);
+        printf("%d. Сортировать прямым выбором и сохранить\n", MENU_SELECTION);
+        printf("%d. Сортировать методом Хоара и сохранить\n", MENU_HOARE);
+        printf("%d. Сравнить время сортировок на тестовых файлах\n", MENU_BENCHMARK);
+        printf("%d. Завершить сеанс\n", MENU_EXIT);
+        step = INPUT_MENU;
     }
-    return 0;
+
+    free(line);
+    free(row);
+    queue_clear(&q);
+    return error;
 }
