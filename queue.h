@@ -11,4 +11,6 @@ int queue_enqueue(Queue *q, int value);
 int queue_dequeue(Queue *q);
 void queue_clear(Queue *q);
 
+int queue_set_at(Queue *q, int index, int value);
+
 #endif

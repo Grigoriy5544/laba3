@@ -12,13 +12,33 @@
 
 enum {
     MENU_EXIT = 0, MENU_SHOW, MENU_ADD, MENU_DELETE,
-    MENU_SELECTION, MENU_HOARE, MENU_BENCHMARK
+    MENU_SELECTION, MENU_HOARE, MENU_BENCHMARK, MENU_SET_AT
 };
 
 int main(int argc, char *argv[]) {
     Queue q = {0};
 
-    if (argc == 3 && strcmp(argv[1], "--file") == 0) {
+    if (argc > 1) {
+        if (strcmp(argv[1], "--file") != 0) {
+            fprintf(stderr, "Неожиданный аргумент '%s'. Запуск: %s [--file <путь>]\n",
+                    argv[1], argv[0]);
+            return 1;
+        }
+        if (argc < 3 || argv[2][0] == '\0') {
+            fputs("После --file укажите путь к файлу.\n", stderr);
+            return 1;
+        }
+        if (argv[2][0] == '-') {
+            fprintf(stderr, "Вместо пути указан флаг '%s'. Если это имя файла, добавьте ./ перед ним.\n",
+                    argv[2]);
+            return 1;
+        }
+        if (argc > 3) {
+            fprintf(stderr, "Лишний аргумент '%s'. После --file нужен один путь.\n"
+                            "Путь с пробелами заключите в кавычки.\n", argv[3]);
+            return 1;
+        }
+
         if (file_read_queue(argv[2], &q) != 0) {
             fprintf(stderr, "Не удалось прочитать ряд из файла '%s'.\n", argv[2]);
             return 1;
@@ -43,12 +63,7 @@ int main(int argc, char *argv[]) {
         return 0;
     }
 
-    if (argc != 1) {
-        fprintf(stderr, "Использование: %s [--file <путь>]\n", argv[0]);
-        return 1;
-    }
-
-    enum { INPUT_ROW, INPUT_MENU, INPUT_VALUE, INPUT_REPEAT } step = INPUT_ROW;
+    enum { INPUT_ROW, INPUT_MENU, INPUT_VALUE, INPUT_SET_AT, INPUT_REPEAT } step = INPUT_ROW;
     char *line = NULL;
     unsigned int capacity = 0;
     char *row = NULL;
@@ -59,11 +74,14 @@ int main(int argc, char *argv[]) {
             case INPUT_ROW:
                 printf("Введите целые числа через пробел: ");
                 break;
-                case INPUT_MENU:
+            case INPUT_MENU:
                 printf("Выберите действие: ");
                 break;
             case INPUT_VALUE:
                 printf("Значение элемента: ");
+                break;
+            case INPUT_SET_AT:
+                printf("Введите индекс от 0 и новое значение через пробел: ");
                 break;
             case INPUT_REPEAT:
                 printf("Повторить работу? (1 — да, 0 — нет): ");
@@ -111,6 +129,20 @@ int main(int argc, char *argv[]) {
             if (result != 0 || queue_is_empty(&q)) {
                 queue_clear(&q);
                 puts("Некорректный ряд. Введите целые числа через пробел.");
+                continue;
+            }
+            changed = 1;
+        } else if (step == INPUT_SET_AT) {
+            int index, value;
+            char *end = parse_number(line, &index);
+            if (end != NULL)
+                end = parse_number(end, &value);
+            if (end == NULL || *end != '\0') {
+                puts("Введите два целых числа в диапазоне int.");
+                continue;
+            }
+            if (queue_set_at(&q, index, value) != 0) {
+                puts("Индекс вне границ очереди.");
                 continue;
             }
             changed = 1;
@@ -180,8 +212,14 @@ int main(int argc, char *argv[]) {
                 else
                     fputs("Не удалось завершить сравнение сортировок.\n", stderr);
                 break;
+            case MENU_SET_AT:
+                if (!queue_is_empty(&q)) {
+                    step = INPUT_SET_AT;
+                    continue;
+                }
+                break;
             default:
-                printf("Введите целое число от %d до %d.\n", MENU_EXIT, MENU_BENCHMARK);
+                printf("Введите целое число от %d до %d.\n", MENU_EXIT, MENU_SET_AT);
                 continue;
         }
 
@@ -225,6 +263,7 @@ int main(int argc, char *argv[]) {
         printf("%d. Сортировать прямым выбором и сохранить\n", MENU_SELECTION);
         printf("%d. Сортировать методом Хоара и сохранить\n", MENU_HOARE);
         printf("%d. Сравнить время сортировок на тестовых файлах\n", MENU_BENCHMARK);
+        printf("%d. Изменить элемент по индексу (операция вне FIFO)\n", MENU_SET_AT);
         printf("%d. Завершить сеанс\n", MENU_EXIT);
         step = INPUT_MENU;
     }
