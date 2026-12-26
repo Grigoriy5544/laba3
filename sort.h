@@ -1,5 +1,6 @@
 #ifndef SEM1LABA3_SORT_H
 #define SEM1LABA3_SORT_H
+
 #include "queue.h"
 
 int selection_sort(Queue *q);
