@@ -48,6 +48,41 @@ int parse_sequence(char *line, Queue *q) {
     return 0;
 }
 
+int read_line(FILE *stream, char **line) {
+    unsigned int capacity = 0, length = 0;
+    char *text = NULL;
+    int ch;
+    *line = NULL;
+    while ((ch = fgetc(stream)) != EOF) {
+        if (ch == '\0') {
+            while (ch != '\n' && ch != EOF)
+                ch = fgetc(stream);
+            free(text);
+            return ferror(stream) ? -1 : 2;
+        }
+        if (length + 1 >= capacity) {
+            char *larger = grow_buffer(text, &capacity);
+            if (larger == NULL) {
+                free(text);
+                return -1;
+            }
+            text = larger;
+        }
+        text[length++] = (char) ch;
+        if (ch == '\n')
+            break;
+    }
+    if (ferror(stream)) {
+        free(text);
+        return -1;
+    }
+    if (length == 0)
+        return 0;
+    text[length] = '\0';
+    *line = text;
+    return 1;
+}
+
 int file_read_queue(char *path, Queue *q) {
     if (path == NULL || q == NULL)
         return -1;
@@ -57,53 +92,29 @@ int file_read_queue(char *path, Queue *q) {
         return -1;
 
     Queue tmp = {0};
-    char *line = NULL;
-    unsigned int capacity = 0;
-    unsigned int length = 0;
-    int status = 0;
-    int ch;
-    while ((ch = fgetc(fp)) != EOF) {
-        if (ch == '\0') {
-            status = -1;
-            break;
-        }
-        if (length + 1 >= capacity) {
-            char *larger = grow_buffer(line, &capacity);
-            if (larger == NULL) {
-                status = -1;
-                break;
-            }
-            line = larger;
-        }
-        line[length++] = (char) ch;
-        if (ch == '\n') {
-            line[length] = '\0';
-            status = parse_sequence(line, &tmp);
-            if (status != 0)
-                break;
-            length = 0;
-        }
-    }
-    if (status == 0 && length > 0) {
-        line[length] = '\0';
+    char *line;
+    int status;
+    while ((status = read_line(fp, &line)) == 1) {
         status = parse_sequence(line, &tmp);
+        free(line);
+        if (status != 0)
+            break;
     }
-    free(line);
-    if (ferror(fp) || queue_is_empty(&tmp))
-        status = -1;
-    if (fclose(fp) != 0)
-        status = -1;
-
-    if (status != 0) {
-        queue_clear(&tmp);
+    if (fclose(fp) != 0 || status != 0 || tmp.BegQ == NULL) {
+        while (tmp.BegQ != NULL)
+            queue_dequeue(&tmp);
         return -1;
     }
-    queue_clear(q);
+    while (q->BegQ != NULL)
+        queue_dequeue(q);
     *q = tmp;
     return 0;
 }
 
 char *queue_to_string(Queue *q) {
+    if (q == NULL)
+        return NULL;
+
     Queue tmp = {0};
     unsigned int number_space = sizeof(int) * CHAR_BIT + 3;
     unsigned int capacity = 2 * number_space;
@@ -112,21 +123,23 @@ char *queue_to_string(Queue *q) {
     if (row == NULL)
         return NULL;
 
-    while (!queue_is_empty(q)) {
+    while (q->BegQ != NULL) {
         if (capacity - length < number_space) {
             char *larger = grow_buffer(row, &capacity);
             if (larger == NULL) {
-                queue_clear(&tmp);
+                while (tmp.BegQ != NULL)
+                    queue_dequeue(&tmp);
                 free(row);
                 return NULL;
             }
             row = larger;
         }
         int value = queue_dequeue(q);
-        char separator = queue_is_empty(q) ? '\n' : ' ';
+        char separator = q->BegQ == NULL ? '\n' : ' ';
         int written = snprintf(row + length, number_space, "%d%c", value, separator);
         if (written < 0 || queue_enqueue(&tmp, value) != 0) {
-            queue_clear(&tmp);
+            while (tmp.BegQ != NULL)
+                queue_dequeue(&tmp);
             free(row);
             return NULL;
         }
@@ -135,15 +148,4 @@ char *queue_to_string(Queue *q) {
 
     *q = tmp;
     return row;
-}
-
-int file_write_row(char *path, char *row) {
-    FILE *fp = fopen(path, "w");
-    if (fp == NULL)
-        return -1;
-
-    int result = fputs(row, fp);
-    if (fclose(fp) != 0 || result == EOF)
-        return -1;
-    return 0;
 }

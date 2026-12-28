@@ -1,7 +1,6 @@
 OBJS = main.o queue.o sort.o file_io.o benchmark.o
-TARGET = ./laba3
 
-.PHONY: all run
+.PHONY: all
 
 all: laba3
 

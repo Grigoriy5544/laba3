@@ -6,11 +6,11 @@ typedef struct {
     struct Elem *EndQ;
 } Queue;
 
-int queue_is_empty(Queue *q);
 int queue_enqueue(Queue *q, int value);
 int queue_dequeue(Queue *q);
-void queue_clear(Queue *q);
 
+int queue_insert_at(Queue *q, int index, int value);
+int queue_remove_at(Queue *q, int index);
 int queue_set_at(Queue *q, int index, int value);
 
 #endif

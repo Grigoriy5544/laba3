@@ -33,8 +33,10 @@ int run_test(FILE *csv, int n) {
     for (int i = 0; i < repeats; i++) {
         Queue base = {0}, copy = {0};
         if (n <= 0 || file_read_queue(path, &base) != 0 || file_read_queue(path, &copy) != 0) {
-            queue_clear(&base);
-            queue_clear(&copy);
+            while (base.BegQ != NULL)
+                queue_dequeue(&base);
+            while (copy.BegQ != NULL)
+                queue_dequeue(&copy);
             return -1;
         }
 
@@ -44,8 +46,10 @@ int run_test(FILE *csv, int n) {
         int hoare_res = quicksort_hoare(&copy);
         double c = get_time();
 
-        queue_clear(&base);
-        queue_clear(&copy);
+        while (base.BegQ != NULL)
+            queue_dequeue(&base);
+        while (copy.BegQ != NULL)
+            queue_dequeue(&copy);
         if (selection_res != 0 || hoare_res != 0)
             return -1;
 
@@ -67,7 +71,8 @@ int benchmark_run_all(void) {
 
     FILE *csv = fopen(CSV_FILE, "w");
     if (csv == NULL) {
-        queue_clear(&sizes);
+        while (sizes.BegQ != NULL)
+            queue_dequeue(&sizes);
         return -1;
     }
 
@@ -75,11 +80,12 @@ int benchmark_run_all(void) {
     if (fputs("N,selection_sort_ms,hoare_quicksort_ms\n", csv) == EOF)
         result = -1;
 
-    while (result == 0 && !queue_is_empty(&sizes)) {
+    while (result == 0 && sizes.BegQ != NULL) {
         int n = queue_dequeue(&sizes);
         result = run_test(csv, n);
     }
-    queue_clear(&sizes);
+    while (sizes.BegQ != NULL)
+        queue_dequeue(&sizes);
 
     if (fclose(csv) != 0 || result != 0)
         return -1;

@@ -3,6 +3,7 @@
 
 #define CSV_FILE "benchmark_results.csv"
 
+double get_time(void);
 int benchmark_run_all(void);
 
 #endif
