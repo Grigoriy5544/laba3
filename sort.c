@@ -23,6 +23,8 @@ int selection_sort(Queue *q) {
         if (st == 0)
             st = queue_enqueue(&sorted, minimum);
 
+
+
         int swapped = first == minimum;
         while (pending.BegQ != NULL) {
             int value = queue_dequeue(&pending);
